@@ -313,7 +313,7 @@ class Component extends DCLogic {
       }),
       auditar: function () {
         if (st.audBusy || st.protBusy) return;
-        var m = String(self._pasta || '').match(/folder\/(\d+)/);
+        var m = String(self._pasta || '').match(/folder\/(\d+)(?![0-9a-z-])/i);
         if (!m) return self.setState({ audMsg: 'Cole primeiro o link da pasta da Biblioteca em “Importar da pasta do Vimeo”, para ela ficar de fora.' });
         self.setState({ audBusy: true, audMsg: 'Lendo todos os vídeos da conta no Vimeo…', aud: null, protDone: false });
         EOJB.auditarVimeo(m[1]).then(function (d) {
@@ -353,7 +353,9 @@ class Component extends DCLogic {
       impBtn: st.imp ? 'Importando…' : 'Importar vídeos novos', impMsg: st.impMsg,
       importar: function () {
         if (st.imp) return;
-        var m = String(self._pasta || '').match(/folder\/(\d+)/) || String(self._pasta || '').match(/^\s*(\d+)\s*$/);
+        var lk = String(self._pasta || '');
+        if (/vimeo\.com\/share\//i.test(lk)) return self.setState({ impMsg: 'Esse é o link de compartilhamento da pasta, que não serve aqui. No Vimeo, abra a pasta na sua biblioteca e copie o endereço do navegador: ele tem “/folder/” seguido só de números (ex.: https://vimeo.com/user/123/folder/12345678).' });
+        var m = lk.match(/folder\/(\d+)(?![0-9a-z-])/i) || lk.match(/^\s*(\d+)\s*$/);
         if (!m) return self.setState({ impMsg: 'Cole o link da pasta, ex.: https://vimeo.com/user/123/folder/12345678' });
         self.setState({ imp: true, impMsg: 'Lendo a pasta no Vimeo…' });
         var ja = {}, jogs = []; st.lista.forEach(function (c) { ja[c.vimeo_id] = true; if (c.jogador && jogs.indexOf(c.jogador) < 0) jogs.push(c.jogador); });

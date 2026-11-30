@@ -604,7 +604,10 @@
           '<div class="ha-row"><label style="flex:1 1 280px">Nome do clube<br><input class="ha-in" data-clube-nome value="' + esc(k.nome) + '" style="width:100%"></label>' +
           '<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" data-clube-ativo' + (k.ativo ? ' checked' : '') + '> Ativo</label>' +
           '<button type="button" class="ha-b" data-clube-salvar>Salvar</button><button type="button" class="ha-b ha-x" data-clube-apagar>Apagar clube</button></div>' +
-          '<p style="margin:0;font-size:13px;color:#555555">Desmarcar "Ativo" esconde a aba e tira o Premium de todos do clube, sem apagar nada.</p></div>' +
+          '<p style="margin:0;font-size:13px;color:#555555">Desmarcar "Ativo" esconde a aba e tira o Premium de todos do clube, sem apagar nada.</p>' +
+          '<div class="ha-row" style="align-items:center;border-top:1px solid #EEEEEE;padding-top:12px"><div style="width:64px;height:64px;border-radius:10px;background:#F4F4F4;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:0 0 auto">' + (k.logo ? '<img src="' + esc(k.logo) + '" alt="Logo do clube" style="width:58px;height:58px;object-fit:contain">' : '<span style="font-size:11px;color:#777777">sem logo</span>') + '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:6px"><b>Logo do clube</b><span style="font-size:13px;color:#555555">Aparece no topo do relatório mensal. PNG com fundo transparente, até 1 MB. Use o arquivo oficial enviado pelo clube.</span>' +
+          '<span class="ha-row"><input type="file" accept="image/png,image/webp,image/jpeg,image/svg+xml" data-clube-logo-arq><button type="button" class="ha-b" data-clube-logo-enviar>Enviar logo</button>' + (k.logo ? '<button type="button" class="ha-b ha-x" data-clube-logo-tirar>Tirar logo</button>' : '') + '</span></div></div></div>' +
           '<div class="ha-box"><b style="font-size:18px">Profissionais do clube (' + ms.length + ')</b>' +
           '<p style="margin:0;font-size:14px;color:#555555">Cole os e-mails (um por linha ou separados por vírgula). Tem que ser o mesmo e-mail que a pessoa usa para entrar no EOJHub.</p>' +
           '<textarea class="ha-in" data-clube-emails rows="4" style="width:100%" placeholder="nome@clube.com.br"></textarea>' +
@@ -635,6 +638,14 @@
       sb.from('clube_arquivos').select('caminho').eq('clube_id', st.clube).then(ok).then(function (as) { return as.length ? sb.storage.from('clubes').remove(as.map(function (a) { return a.caminho; })) : null; })
         .then(function () { return sb.from('cursos').update({ publicado: false }).eq('clube_id', st.clube).then(ok); })
         .then(function () { return sb.from('clubes').delete().eq('id', st.clube).then(ok); }).then(function () { st.clube = null; aviso('Clube apagado'); cor(); }).catch(falha); return true; }
+    if (t.closest('[data-clube-logo-enviar]')) {
+      var lf = (raiz.querySelector('[data-clube-logo-arq]').files || [])[0]; if (!lf) { aviso('Escolha a imagem do logo', true); return true; }
+      if (lf.size > 1024 * 1024) { aviso('Imagem muito grande (máximo 1 MB)', true); return true; }
+      var ext = (lf.name.match(/\.(png|webp|jpe?g|svg)$/i) || ['', 'png'])[1].toLowerCase(), cam = 'clubes/clube-' + st.clube + '-' + Date.now() + '.' + ext;
+      sb.storage.from('escudos').upload(cam, lf, { upsert: true, contentType: lf.type || undefined }).then(ok)
+        .then(function () { return sb.from('clubes').update({ logo: sb.storage.from('escudos').getPublicUrl(cam).data.publicUrl }).eq('id', st.clube).then(ok); })
+        .then(function () { aviso('Logo salvo'); cor(); }).catch(falha); return true; }
+    if (t.closest('[data-clube-logo-tirar]')) { sb.from('clubes').update({ logo: null }).eq('id', st.clube).then(ok).then(function () { aviso('Logo removido'); cor(); }).catch(falha); return true; }
     if (t.closest('[data-clube-add]')) {
       var ems = (raiz.querySelector('[data-clube-emails]').value || '').toLowerCase().split(/[\s,;]+/).map(function (e) { return e.trim(); }).filter(function (e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); });
       if (!ems.length) { aviso('Nenhum e-mail válido', true); return true; }

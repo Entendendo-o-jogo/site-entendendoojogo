@@ -205,7 +205,7 @@
   B.limparEquipe = function (eq) { return String(eq || '').replace(/([^\s\/])\s+\d+(?=\s+vs\.?\s|\s+x\s|\s*\/|\s*$)/gi, '$1').trim(); };
   B.ehPais = function (nome) { return !!B.bandeira(B.normEquipe(nome)); };
   B.estiloEscudo = function (eq, tam) { tam = tam || 16; var ts = B.times(eq), p = ts.length && B.ehPais(ts[0]);
-    return p ? 'width: ' + Math.round(tam * 1.4) + 'px; height: ' + tam + 'px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.15); flex: 0 0 auto'
+    return p ? 'width: ' + Math.round(tam * 1.05) + 'px; height: ' + Math.round(tam * 0.7) + 'px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.15); flex: 0 0 auto'
              : 'width: ' + tam + 'px; height: ' + tam + 'px; object-fit: contain; flex: 0 0 auto'; };
   B.escudoDe = function (esc, eq) { var ts = B.times(eq); for (var i = 0; i < ts.length; i++) { var u = esc && esc[ts[i]]; if (u) return u; } return ''; };
   B.salvarEquipe = function (nome, escudo) { return sb.from('equipes').upsert({ nome: nome, escudo: escudo }, { onConflict: 'nome' }).then(ok); };

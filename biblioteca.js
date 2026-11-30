@@ -125,6 +125,17 @@
   B.ev = function (nome, dados) {
     try { if (window.__eojGA && window.gtag) window.gtag('event', nome, Object.assign({ area: 'biblioteca' }, dados || {})); } catch (e) {}
   };
+  // ---------- Registro de uso (só de quem está logado; base do relatório mensal dos clubes) ----------
+  // Uma vez por dia por área, e uma vez por sessão para o mesmo clipe/arquivo.
+  B.uso = function (tipo, ref) {
+    return B.ready.then(function () {
+      if (!B.user) return;
+      var chave = 'eoj-uso:' + B.user.id + ':' + tipo + ':' + (ref == null ? '' : ref), dia = new Date().toLocaleDateString('sv-SE'), store = /^acesso_/.test(tipo) ? localStorage : sessionStorage;
+      try { if (store.getItem(chave) === dia) return; store.setItem(chave, dia); } catch (e) {}
+      return sb.from('uso_eventos').insert({ tipo: tipo, ref: ref == null ? null : +ref }).then(function () {}, function () {});
+    }).catch(function () {});
+  };
+  (function () { var p = location.pathname; if (/^\/hub(\/|$)/.test(p)) B.uso('acesso_hub'); else if (/^\/biblioteca(\/|$)/.test(p)) B.uso('acesso_biblioteca'); })();
   var _ultBusca = '', _tBusca = null;
   B.filtros = function (f, total) {
     var sig = JSON.stringify(f);

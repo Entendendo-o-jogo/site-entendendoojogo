@@ -56,7 +56,34 @@
       (r.per === 'custom' ? '<label class="ha-lb">De<input class="ha-in" type="date" data-rel-ini value="' + r.ini + '"></label><label class="ha-lb">Até (inclusive)<input class="ha-in" type="date" data-rel-fim value="' + r.fim + '"></label>' : '') + '</div>' +
       '<div><b style="font-size:14px">Modelo</b><div class="ha-row" style="margin-top:8px;align-items:stretch">' + op('executivo', '1 · Executivo', 'Cartões com os números principais, destaques e gráficos. 2 páginas.') + op('detalhado', '2 · Detalhado', 'Tabelas por área com período, anterior e variação. Para arquivar.') + op('apresentacao', '3 · Apresentação', 'Uma página por tema, em paisagem. Para mostrar em reunião.') + '</div></div>' +
       '<div class="ha-row"><button type="button" class="ha-p" data-rel-gerar>Gerar e salvar em PDF</button><button type="button" class="ha-b" data-rel-html>Baixar como arquivo (HTML)</button><span data-rel-msg style="font-size:14px;color:#555555"></span></div>' +
-      '<p style="margin:0;font-size:12px;color:#777777">Visitas ao site não ficam no banco do EOJ (veja no Cloudflare). Na janela que abrir, escolha “Salvar como PDF” como impressora.</p></div>';
+      '<p style="margin:0;font-size:12px;color:#777777">Visitas ao site não ficam no banco do EOJ (veja no Cloudflare). Na janela que abrir, escolha “Salvar como PDF” como impressora.</p></div>' + relClubeBox();
+    if (!st.relClubes) sb.from('clubes').select('id,nome').order('nome').then(ok).then(function (d) { st.relClubes = d || []; if (st.aba === 'relatorio') relatorio(c); }).catch(function () { st.relClubes = []; });
+  }
+  function relClubeBox() {
+    var cl = st.relClubes, h = new Date(), meses = [];
+    for (var i = 0; i < 13; i++) { var m = new Date(h.getFullYear(), h.getMonth() - i, 1); meses.push([m.getFullYear() + '-' + (m.getMonth() + 1), m.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) + (i === 0 ? ' (até hoje)' : '')]); }
+    return '<div class="ha-box" style="display:flex;flex-direction:column;gap:14px;margin-top:16px"><div><b style="font-size:18px">Relatório mensal de um clube</b><p style="margin:6px 0 0;font-size:14px;color:#555555;line-height:1.5">Uso de cada membro do clube (pelo e-mail cadastrado na aba Clubes): dias de uso, aulas exclusivas do clube e demais aulas do EOJHub assistidas, minutos, clipes abertos na Biblioteca, arquivos baixados, salvos, playlists e pranchetas, último acesso, quem ainda não criou a conta e quem não usou. Abre pronto para salvar em PDF e mandar para o clube.</p></div>' +
+      (cl == null ? '<p style="margin:0;color:#555555">Carregando os clubes…</p>' : !cl.length ? '<p style="margin:0;color:#555555">Nenhum clube cadastrado.</p>' :
+      '<div class="ha-row" style="align-items:flex-end"><label class="ha-lb">Clube<select class="ha-in" data-relc-clube>' + cl.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nome) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="ha-lb">Mês<select class="ha-in" data-relc-mes>' + meses.map(function (m, i) { return '<option value="' + m[0] + '"' + (i === 1 ? ' selected' : '') + '>' + m[1].replace(/^./, function (x) { return x.toUpperCase(); }) + '</option>'; }).join('') + '</select></label></div>' +
+      '<div class="ha-row"><button type="button" class="ha-p" data-relc-gerar>Gerar e salvar em PDF</button><button type="button" class="ha-b" data-relc-html>Baixar como arquivo (HTML)</button><span data-relc-msg style="font-size:14px;color:#555555"></span></div>' +
+      '<p style="margin:0;font-size:12px;color:#777777">Aulas e minutos vêm do progresso de cada membro. Clipes abertos, acessos diários e arquivos baixados passaram a ser registrados em 30/11/2026.</p>') + '</div>';
+  }
+  function relClubeGerar(modo) {
+    var sel = raiz.querySelector('[data-relc-clube]'), mes = raiz.querySelector('[data-relc-mes]'), msg = raiz.querySelector('[data-relc-msg]');
+    if (!sel || !mes) return;
+    var a = mes.value.split('-'), ini = new Date(+a[0], +a[1] - 1, 1), fim = new Date(+a[0], +a[1], 1), h = new Date();
+    if (fim > h) fim = new Date(h.getFullYear(), h.getMonth(), h.getDate() + 1);
+    var w = modo === 'pdf' ? window.open('', '_blank') : null;
+    if (w) w.document.write('<p style="font-family:sans-serif;padding:30px">Montando o relatório…</p>');
+    if (msg) msg.textContent = 'Calculando…';
+    Promise.all([relCarregarJs(), sb.rpc('relatorio_clube', { clube: +sel.value, ini: ini.toISOString(), fim: fim.toISOString() }).then(ok)]).then(function (r) {
+      if (!window.EOJRel.clube) { window.EOJRel = null; throw new Error('Recarregue a página (Cmd+Shift+R) e tente de novo.'); }
+      var html = window.EOJRel.clube(r[1]), nome = 'Relatorio-' + String(r[1].clube || 'clube').normalize('NFD').replace(/[^\w]+/g, '-') + '-' + ini.toLocaleDateString('sv-SE').slice(0, 7) + '.html';
+      if (msg) msg.textContent = '';
+      if (w) { w.document.open(); w.document.write(html.replace('</body>', '<script>window.onload=function(){setTimeout(function(){window.print();},600)};<\/script></body>')); w.document.close(); return; }
+      var lk = document.createElement('a'); lk.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); lk.download = nome; document.body.appendChild(lk); lk.click(); setTimeout(function () { URL.revokeObjectURL(lk.href); lk.remove(); }, 2000);
+    }).catch(function (e) { if (w) w.close(); if (msg) msg.textContent = ''; falha(e); });
   }
   function relPeriodo() {
     var r = st.rel, h = new Date(), ini, fim;
@@ -67,7 +94,7 @@
     else { var a = r.ini.split('-'), b = r.fim.split('-'); ini = dia0(+a[0], +a[1] - 1, +a[2]); fim = dia0(+b[0], +b[1] - 1, +b[2] + 1); }
     return [ini, fim];
   }
-  function relCarregarJs() { return window.EOJRel ? Promise.resolve() : new Promise(function (ok2, erro) { var s2 = document.createElement('script'); s2.src = '/relatorio.js?v=' + Date.now(); s2.onload = ok2; s2.onerror = erro; document.head.appendChild(s2); }); }
+  function relCarregarJs() { return window.EOJRel && window.EOJRel.clube ? Promise.resolve() : new Promise(function (ok2, erro) { var s2 = document.createElement('script'); s2.src = '/relatorio.js?v=' + Date.now(); s2.onload = ok2; s2.onerror = erro; document.head.appendChild(s2); }); }
   function relGerar(modo) {
     var p = relPeriodo(), msg = raiz.querySelector('[data-rel-msg]');
     if (!(p[1] > p[0])) return aviso('Confira as datas do período.', true);
@@ -693,7 +720,7 @@
       return sb.from('cursos').update(d).eq('id', +x.getAttribute('data-salvar-curso')).then(ok).then(function () { aviso('Curso salvo'); return carregarCursos(); }).catch(falha);
     }
     if (st.aba === 'clubes' && cliqueClubes(t)) return;
-    if (st.aba === 'relatorio') { if (t.closest('[data-rel-gerar]')) return relGerar('pdf'); if (t.closest('[data-rel-html]')) return relGerar('html'); }
+    if (st.aba === 'relatorio') { if (t.closest('[data-relc-gerar]')) return relClubeGerar('pdf'); if (t.closest('[data-relc-html]')) return relClubeGerar('html'); if (t.closest('[data-rel-gerar]')) return relGerar('pdf'); if (t.closest('[data-rel-html]')) return relGerar('html'); }
     if (t.closest('[data-novo-curso]')) {
       var tt = prompt('Nome do novo curso:'); if (!tt) return;
       var slug = tt.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

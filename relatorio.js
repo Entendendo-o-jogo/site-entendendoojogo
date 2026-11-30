@@ -156,7 +156,51 @@
       '@media screen{body{background:#E9E9E9;padding:20px}body>*{max-width:900px;margin-left:auto;margin-right:auto}.sl{margin:0 auto 20px;box-shadow:0 8px 30px rgba(0,0,0,.15);max-width:none}body:not(.ap){background:#FFFFFF;max-width:820px;margin:0 auto}}</style></head><body' + (/sl /.test(body) ? ' class="ap"' : '') + '>' + body + '</body></html>';
   }
 
+  // ---------- Relatório mensal de um clube (relatorio_clube) ----------
+  function clube(d) {
+    var ms = d.membros || [], comConta = ms.filter(function (m) { return m.tem_conta; }), ativos = ms.filter(function (m) { return m.ativo; });
+    var soma = function (k) { return ms.reduce(function (t, m) { return t + (+m[k] || 0); }, 0); };
+    var cc = d.conteudo_clube || {}, per = periodoTxt(d.periodo);
+    var quando = function (iso) { return iso ? dia(iso) : '—'; };
+    var desde = d.registro_clipes_desde ? new Date(d.registro_clipes_desde) : null, parcial = desde && desde > new Date(d.periodo.ini);
+    var cards = [[ativos.length + ' de ' + ms.length, 'membros usaram a plataforma'], [n(soma('aulas_clube')), 'aulas do clube assistidas'], [n(soma('aulas_hub')), 'aulas do EOJHub assistidas'], [n(soma('clipes')), 'clipes da Biblioteca abertos'], [n(soma('minutos')), 'minutos de aula'], [n(soma('arquivos')), 'arquivos do clube baixados']];
+    var dias = d.uso_por_dia || [], maxD = Math.max.apply(null, [1].concat(dias.map(function (x) { return x.n; })));
+    var ini = new Date(d.periodo.ini), fim = new Date(d.periodo.fim), barras = [];
+    for (var t = new Date(ini); t < fim && barras.length < 62; t = new Date(t.getTime() + 86400000)) {
+      var k = t.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), q = (dias.filter(function (x) { return x.dia === k; })[0] || {}).n || 0;
+      barras.push('<div class="bd" title="' + esc(dia(t.toISOString()) + ': ' + q + (q === 1 ? ' membro' : ' membros')) + '"><i style="height:' + Math.round(q / maxD * 100) + '%"></i><span>' + (+k.slice(8)) + '</span></div>');
+    }
+    var linhas = ms.map(function (m) {
+      var nome = m.nome ? esc(m.nome) + '<small>' + esc(m.email) + '</small>' : esc(m.email);
+      var st = !m.tem_conta ? '<span class="tg off">sem conta</span>' : m.ativo ? '<span class="tg on">ativo</span>' : '<span class="tg neu">sem uso</span>';
+      return '<tr><td class="nm">' + nome + (m.funcao ? '<small>' + esc(m.funcao) + '</small>' : '') + '</td><td>' + st + '</td><td>' + n(m.dias_ativos) + '</td><td>' + n(m.aulas_clube) + '</td><td>' + n(m.aulas_hub) + '</td><td>' + n(m.clipes) + '</td><td>' + n(m.minutos) + '</td><td>' + n(m.arquivos) + '</td><td>' + n((+m.favoritos || 0) + (+m.playlists || 0) + (+m.pranchetas || 0)) + '</td><td>' + quando(m.ultima_atividade || m.ultimo_login) + '</td></tr>';
+    }).join('');
+    var semConta = ms.filter(function (m) { return !m.tem_conta; }), parados = comConta.filter(function (m) { return !m.ativo; });
+    var obs = [];
+    if (semConta.length) obs.push(semConta.length + (semConta.length === 1 ? ' membro ainda não criou' : ' membros ainda não criaram') + ' a conta com o e-mail cadastrado: ' + semConta.map(function (m) { return esc(m.email); }).join(', ') + '.');
+    if (parados.length) obs.push(parados.length + (parados.length === 1 ? ' membro tem conta, mas não usou' : ' membros têm conta, mas não usaram') + ' a plataforma no período: ' + parados.map(function (m) { return esc(m.nome || m.email); }).join(', ') + '.');
+    if (cc.aulas_novas || cc.clipes_novos) obs.push('Conteúdo exclusivo novo no período: ' + n(cc.aulas_novas) + (cc.aulas_novas === 1 ? ' aula' : ' aulas') + ' e ' + n(cc.clipes_novos) + (cc.clipes_novos === 1 ? ' clipe' : ' clipes') + '.');
+    var top = function (lista, vazio) { return lista && lista.length ? '<ol>' + lista.map(function (x) { return '<li>' + esc(x.titulo) + (x.do_clube ? ' <span class="tg on">do clube</span>' : '') + (x.curso && !x.do_clube ? '<small> · ' + esc(x.curso) + '</small>' : '') + ' <b>' + n(x.membros) + (x.membros === 1 ? ' membro' : ' membros') + '</b></li>'; }).join('') + '</ol>' : '<p class="vz">' + vazio + '</p>'; };
+    var css = '@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{margin:0;font-family:Montserrat,Arial,sans-serif;color:#111111;font-size:12px;line-height:1.45}' +
+      'header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #111111;padding-bottom:10px;margin-bottom:14px}h1{margin:0;font-size:24px;text-transform:uppercase;letter-spacing:.01em}h1 small{display:block;font-size:13px;color:#4A79A6;letter-spacing:.06em}header p{margin:0;text-align:right;color:#555555}' +
+      '.cards{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}.card{border:1px solid #E2E2E2;border-radius:10px;padding:10px 12px}.card b{display:block;font-size:22px}.card span{color:#555555;font-size:11px}' +
+      'h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin:16px 0 8px}.dias{display:flex;align-items:flex-end;gap:2px;height:90px;border-bottom:1px solid #CCCCCC}.bd{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.bd i{display:block;width:100%;background:#4A79A6;border-radius:2px 2px 0 0;min-height:1px}.bd span{font-size:8px;color:#777777;margin-top:2px}' +
+      'table{width:100%;border-collapse:collapse}th{font-size:10px;text-transform:uppercase;color:#555555;text-align:left;border-bottom:2px solid #111111;padding:6px}td{border-bottom:1px solid #E2E2E2;padding:6px;vertical-align:top}td.nm{font-weight:700}td small{display:block;font-weight:500;color:#777777;font-size:10px}tr{page-break-inside:avoid}' +
+      '.tg{display:inline-block;white-space:nowrap;font-size:10px;font-weight:700;border-radius:20px;padding:1px 8px}.tg.on{background:#E6F4EA;color:#1E7B34}.tg.off{background:#FBEAEA;color:#A33A3A}.tg.neu{background:#F0F0F0;color:#555555}' +
+      '.duas{display:grid;grid-template-columns:1fr 1fr;gap:20px}ol{margin:0;padding-left:18px}li{margin-bottom:4px}li small{color:#777777}.vz{color:#777777;margin:0}ul.obs{margin:0;padding-left:18px}ul.obs li{margin-bottom:5px}.nota{margin-top:16px;font-size:10px;color:#777777}' +
+      '@media screen{body{max-width:1120px;margin:24px auto;padding:0 20px}}';
+    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório ' + esc(d.clube || 'do clube') + ' · ' + esc(per) + '</title><style>' + css + '</style></head><body>' +
+      '<header><h1><small>Entendendo o Jogo · relatório de uso</small>' + esc(d.clube || 'Clube') + '</h1><p><b>' + esc(per) + '</b><br>Gerado em ' + dia(d.periodo.gerado_em) + '</p></header>' +
+      '<div class="cards">' + cards.map(function (c) { return '<div class="card"><b>' + c[0] + '</b><span>' + c[1] + '</span></div>'; }).join('') + '</div>' +
+      (obs.length ? '<h2>Destaques</h2><ul class="obs">' + obs.map(function (o) { return '<li>' + o + '</li>'; }).join('') + '</ul>' : '') +
+      '<h2>Membros que usaram a plataforma, por dia</h2><div class="dias">' + barras.join('') + '</div>' +
+      '<h2>Uso por membro</h2><table><thead><tr><th>Membro</th><th>Situação</th><th>Dias de uso</th><th>Aulas do clube</th><th>Aulas EOJHub</th><th>Clipes abertos</th><th>Minutos de aula</th><th>Arquivos baixados</th><th>Salvos, playlists e pranchetas</th><th>Último acesso</th></tr></thead><tbody>' + linhas + '</tbody></table>' +
+      '<div class="duas"><div><h2>Aulas mais assistidas pelos membros</h2>' + top(d.top_aulas, 'Nenhuma aula assistida no período.') + '</div><div><h2>Clipes mais abertos pelos membros</h2>' + top(d.top_clipes, parcial ? 'O registro de clipes abertos começou em ' + dia(d.registro_clipes_desde) + '.' : 'Nenhum clipe aberto no período.') + '</div></div>' +
+      '<p class="nota">Aulas: conteúdos com o vídeo iniciado no período (aulas exclusivas do clube e demais aulas do EOJHub). Minutos: tempo assistido até onde cada membro chegou em cada aula. Clipes e arquivos: aberturas na Biblioteca e downloads na área do clube' + (desde ? ', registrados desde ' + dia(d.registro_clipes_desde) : '') + '. Membros identificados pelo e-mail cadastrado no clube.</p>' +
+      '</body></html>';
+  }
   window.EOJRel = {
+    clube: clube,
     html: function (d, layout) { return layout === 'detalhado' ? detalhado(d) : layout === 'apresentacao' ? apresentacao(d) : executivo(d); },
     periodoTxt: periodoTxt
   };

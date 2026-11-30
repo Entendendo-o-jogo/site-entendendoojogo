@@ -120,7 +120,7 @@
   H.artigos = function () { return sb.from('artigos').select('id,titulo,autores,ano,tema,resumo,arquivo,tamanho_kb,criado_em').eq('publicado', true).order('criado_em', { ascending: false }).then(ok); };
   H.abrirArtigo = function (a) {
     var w = window.open('', '_blank');
-    return sb.storage.from('artigos').createSignedUrl(a.arquivo, 900).then(ok).then(function (u) { if (w) w.location = u.signedUrl; else location.assign(u.signedUrl); H.ev('hub_artigo', { artigo: a.id }); })
+    return sb.storage.from('artigos').createSignedUrl(a.arquivo, 900).then(ok).then(function (u) { if (w) w.location = u.signedUrl; else location.assign(u.signedUrl); H.ev('hub_artigo', { artigo: a.id }); if (window.EOJB && EOJB.uso) EOJB.uso('artigo', a.id); })
       .catch(function (e) { if (w) w.close(); throw e; });
   };
   H.aula = function (id) {
@@ -140,7 +140,7 @@
   };
   H.abrirArquivoClube = function (a) {
     var w = window.open('', '_blank');
-    return sb.storage.from('clubes').createSignedUrl(a.caminho, 900).then(ok).then(function (u) { if (w) w.location = u.signedUrl; else location.assign(u.signedUrl); H.ev('hub_clube_arquivo', { arquivo: a.id }); })
+    return sb.storage.from('clubes').createSignedUrl(a.caminho, 900).then(ok).then(function (u) { if (w) w.location = u.signedUrl; else location.assign(u.signedUrl); H.ev('hub_clube_arquivo', { arquivo: a.id }); if (window.EOJB && EOJB.uso) EOJB.uso('arquivo_clube', a.id); })
       .catch(function (e) { if (w) w.close(); throw e; });
   };
   H.ehPremium = function () { return B.user ? sb.rpc('eh_premium').then(function (r) { return !!r.data; }) : Promise.resolve(false); };

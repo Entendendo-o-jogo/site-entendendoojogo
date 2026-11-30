@@ -572,12 +572,16 @@
   function ir(c, i) { var t = c.querySelector('[data-dep-trilho]'), n = t.children.length; i = (i + n) % n; t.scrollTo({ left: i * passo(t), behavior: 'smooth' }); }
   function dots(c) { var i = idx(c); c.querySelectorAll('[data-dep-ir]').forEach(function (d, k) { d.style.background = k === i ? '#111111' : '#CCCCCC'; d.setAttribute('aria-current', k === i ? 'true' : 'false'); }); }
   document.addEventListener('click', function (e) {
+    var m = e.target.closest && e.target.closest('[data-dep-mais]');
+    if (m) { var sl = m.closest('[data-dep-slide]'), ab = !sl.classList.contains('aberto'); sl.classList.toggle('aberto', ab); m.textContent = ab ? 'Ler menos' : 'Ler mais'; m.setAttribute('aria-expanded', ab ? 'true' : 'false'); var cc = sl.closest('[data-dep-car]'); if (cc) cc._pausa = ab ? Date.now() + 600000 : Date.now() + 8000; return; }
     var b = e.target.closest && e.target.closest('[data-dep-nav],[data-dep-ir]'); if (!b) return; var c = b.closest('[data-dep-car]'); if (!c) return;
     c._pausa = Date.now() + 15000;
     if (b.hasAttribute('data-dep-nav')) ir(c, idx(c) + Number(b.getAttribute('data-dep-nav'))); else ir(c, Number(b.getAttribute('data-dep-ir')));
   });
   document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.hasAttribute && t.hasAttribute('data-dep-trilho')) dots(t.closest('[data-dep-car]')); }, true);
   document.addEventListener('mouseover', function (e) { var c = e.target.closest && e.target.closest('[data-dep-car]'); if (c) c._pausa = Date.now() + 4000; });
+  function medir() { document.querySelectorAll('[data-dep-slide]:not(.aberto)').forEach(function (sl) { var t = sl.querySelector('[data-dep-txt]'); if (t) sl.classList.toggle('curto', t.scrollHeight <= t.clientHeight + 2); }); }
+  var nM = 0, ivM = setInterval(function () { medir(); if (++nM > 20) clearInterval(ivM); }, 500); window.addEventListener('resize', medir);
   var calmo = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!calmo) setInterval(function () { var c = car(); if (!c || document.hidden || (c._pausa && c._pausa > Date.now())) return; ir(c, idx(c) + 1); }, 9000);
 })();

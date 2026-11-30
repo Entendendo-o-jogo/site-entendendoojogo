@@ -9,7 +9,7 @@
   var PROMO = {
     npblpgqb: ['lyiu66nw', 'R$ 429,00', 'R$ 214,50', '12x de R$ 44,37', '12x de R$ 22,18'],  // Jogo de Posição
     mrzr2huv: ['sxf92srw', 'R$ 499,99', 'R$ 250,00', '3x de R$ 178,43', '3x de R$ 89,22'],  // Treinamento tático 1
-    z3eyd3rs: ['ireybyzg', 'R$ 499,99', 'R$ 250,00'],  // Treinamento tático 2
+    z3eyd3rs: ['vtmbi6nk', 'R$ 499,99', 'R$ 250,00', '3x de R$ 166,67', '3x de R$ 89,22'],  // Treinamento tático 2 (oferta nova com até 3x, 30/11)
     jqzqajq3: ['sphdd0hc', 'R$ 399,99', 'R$ 200,00', '3x de R$ 142,74', '3x de R$ 71,37'],  // Bolas paradas
     mktm71ps: ['o2gcf3l5', 'R$ 299,99', 'R$ 150,00', '3x de R$ 107,06', '3x de R$ 53,53'],  // Sistemas táticos
     hgb4v9ai: ['16gxwqro', 'R$ 299,99', 'R$ 150,00', '3x de R$ 107,06', '3x de R$ 53,53'],  // Tática individual

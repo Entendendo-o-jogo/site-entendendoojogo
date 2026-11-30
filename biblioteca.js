@@ -192,8 +192,26 @@
     var cod = PAISES[n];
     return cod ? 'https://flagcdn.com/w160/' + cod + '.png' : '';
   };
+  B._fotos = {};
+  B.jogadoresFotos = function () {
+    return sb.from('jogadores').select('nome, foto').then(ok).then(function (rows) {
+      var f = {}; rows.forEach(function (r) { if (r.foto) f[r.nome] = r.foto; }); B._fotos = f; return f;
+    }).catch(function () { return B._fotos; });
+  };
+  B.fotoDe = function (nome) { return (nome && B._fotos[String(nome).trim()]) || ''; };
+  B.estiloFoto = function (tam) { tam = tam || 20; return 'width: ' + tam + 'px; height: ' + tam + 'px; object-fit: cover; object-position: center top; border-radius: 50%; background: #E2E2E2; box-shadow: 0 0 0 1px rgba(0,0,0,.12); flex: 0 0 auto'; };
+  B.salvarJogador = function (nome, foto) { return sb.from('jogadores').upsert({ nome: nome, foto: foto }, { onConflict: 'nome' }).then(ok).then(function () { if (foto) B._fotos[nome] = foto; else delete B._fotos[nome]; }); };
+  B.enviarFotoJogador = function (nome, arquivo) {
+    var ext = (String(arquivo.name || '').match(/\.(png|webp|jpe?g)$/i) || ['', 'jpg'])[1].toLowerCase();
+    var slug = semAcento(nome).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'jogador';
+    var caminho = 'jogadores/' + slug + '-' + Date.now() + '.' + ext;
+    return sb.storage.from('escudos').upload(caminho, arquivo, { upsert: true, contentType: arquivo.type || undefined }).then(ok).then(function () {
+      var url = sb.storage.from('escudos').getPublicUrl(caminho).data.publicUrl;
+      return B.salvarJogador(nome, url).then(function () { return url; });
+    });
+  };
   B.equipes = function () {
-    return sb.from('equipes').select('nome, escudo').then(ok).then(function (rows) {
+    return Promise.all([sb.from('equipes').select('nome, escudo').then(ok), B.jogadoresFotos()]).then(function (rr) { var rows = rr[0];
       var m = {}; rows.forEach(function (r) { m[r.nome] = r.escudo || ''; });
       return typeof Proxy === 'function' ? new Proxy(m, { get: function (t, k) { return typeof k === 'string' ? (t[k] || B.bandeira(k)) : t[k]; } }) : m;
     });

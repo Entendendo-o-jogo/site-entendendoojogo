@@ -112,16 +112,23 @@ main{padding:14px 20px 28px;display:flex;flex-direction:column;gap:14px}
 #tela{position:absolute;inset:0;width:100%;height:100%;z-index:2;touch-action:none}
 #palco.desenhar #tela{cursor:crosshair}
 #palco:not(.desenhar) #tela{pointer-events:none}
-.ferr{position:absolute;left:12px;top:12px;display:flex;flex-direction:row;align-items:center;gap:2px;background:rgba(17,17,17,.85);border:1px solid #333333;border-radius:12px;padding:5px;z-index:3}
+.ferr{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;align-items:center;gap:2px;max-height:calc(100% - 24px);overflow-y:auto;overflow-x:hidden;scrollbar-width:none;background:rgba(17,17,17,.85);border:1px solid #333333;border-radius:12px;padding:5px;z-index:3}
 .ic{width:40px;height:40px;border-radius:9px;border:0;background:transparent;color:#FFFFFF;font-size:16px;font-weight:800}
 .ic.on{background:#A1C4E6;color:#111111}
 .cor{width:40px;height:40px;border-radius:8px;border:2px solid transparent;background:transparent;display:flex;align-items:center;justify-content:center}
 .cor.on{border-color:#FFFFFF}
-.zoomc{display:flex;align-items:center;gap:3px;padding:0 4px 0 2px}
+.zoomc{display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px 0;flex:0 0 auto}
 .ic{position:relative;display:flex;align-items:center;justify-content:center}
 .ic.grupo em{position:absolute;right:1px;bottom:0;font-style:normal;font-size:12px;font-weight:900;line-height:1;padding:2px 3px;color:#FFD400;cursor:pointer}
 .ic.grupo.on em{color:#111111}
-.ferr-sep{width:1px;height:26px;background:#333333;margin:0 4px}
+.ferr-sep{width:26px;height:1px;background:#333333;margin:4px 0;flex:0 0 auto}
+.ferr::-webkit-scrollbar{display:none}
+.ferr .ic,.ferr .cor{flex:0 0 auto}
+.ferr .fx{width:40px;height:26px;border-radius:7px;border:0;background:transparent;color:#BBBBBB;font-size:15px;font-weight:800;line-height:1;cursor:pointer;flex:0 0 auto}
+.ferr .fx:hover{background:#2A2A2A;color:#FFFFFF}
+.ferr.fechada{padding:4px}
+.ferr .fabre{width:40px;height:40px;border-radius:9px;border:0;background:transparent;color:#FFFFFF;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.ferr .fabre:hover{background:#2A2A2A}
 .ferr-pop{position:absolute;display:flex;gap:4px;background:rgba(17,17,17,.97);border:1px solid #444444;border-radius:10px;padding:5px;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .ferr-pop .cor{width:34px}
 .zoomc button{width:24px;height:24px;border-radius:6px;border:1px solid #444444;background:#1C1C1C;color:#FFFFFF;font-size:15px;font-weight:800;line-height:1;padding:0;cursor:pointer}
@@ -519,7 +526,7 @@ function playPause() {
 V.forEach(function (v, k) {
   v.addEventListener('timeupdate', function () {
     if (k !== ativo || !toc) return; var c = clipDe(toc); if (!c || v.dataset.cid !== c.id) return;
-    if (c.fim && v.currentTime >= c.fim - 0.03) fimDoClipe(c);
+    if (!SCR.on && c.fim && v.currentTime >= c.fim - 0.03) fimDoClipe(c);
     atualizarBarra();
   });
   v.addEventListener('ended', function () { var c = toc && clipDe(toc); if (k === ativo && c && v.dataset.cid === c.id) fimDoClipe(c); });
@@ -564,11 +571,29 @@ $('bPlay').onclick = playPause; $('fsPlay').onclick = playPause;
 $('bNext').onclick = $('fsNext').onclick = function () { pausadoNoFim = false; avancar(); };
 $('bPrev').onclick = $('fsPrev').onclick = voltar;
 $('fsSair').onclick = function () { document.exitFullscreen && document.exitFullscreen(); };
-function posBarra(e) { var r = $('barra').getBoundingClientRect(), c = clipDe(toc), d = (c && c.dur) || va().duration; if (!d) return; va().currentTime = Math.max(0, Math.min(d, (e.clientX - r.left) / r.width * d)); atualizarBarra(); }
+// ---------- arrastar a barra mostrando o vídeo (scrub) ----------
+// Enquanto arrasta, o vídeo acompanha a barrinha quadro a quadro: cada nova posição só é pedida
+// quando a anterior já apareceu na tela, então o vídeo anda na velocidade em que a barrinha é movida.
+var SCR = { on: false, v: null, tocava: false, busy: false, alvo: null };
+function scrubIni() { var v = va(); SCR.on = true; SCR.v = v; SCR.tocava = !v.paused && !v.ended; SCR.busy = false; SCR.alvo = null; if (SCR.tocava) v.pause(); $('palco').classList.add('scrub'); }
+function scrubIr(t) {
+  var v = SCR.v || va(); if (!isFinite(t)) return;
+  if (SCR.busy) { SCR.alvo = t; return; }
+  SCR.busy = true; SCR.alvo = null; v.currentTime = t; atualizarBarra(); if (typeof atualizarFstl === 'function') atualizarFstl();
+  clearTimeout(SCR.to); SCR.to = setTimeout(scrubPronto, 250);
+}
+function scrubPronto() { clearTimeout(SCR.to); SCR.busy = false; if (SCR.alvo != null) { var t = SCR.alvo; SCR.alvo = null; scrubIr(t); } }
+function scrubFim() {
+  if (!SCR.on) return; var v = SCR.v || va(); SCR.on = false; $('palco').classList.remove('scrub');
+  var fin = function () { if (SCR.tocava && v === va()) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } SCR.v = null; };
+  if (SCR.alvo != null) { var t = SCR.alvo; SCR.alvo = null; SCR.busy = false; v.currentTime = t; atualizarBarra(); v.addEventListener('seeked', fin, { once: true }); } else fin();
+}
+V.forEach(function (v) { v.addEventListener('seeked', function () { if (SCR.v === v) scrubPronto(); }); });
+function posBarra(e) { var r = $('barra').getBoundingClientRect(), c = clipDe(toc), d = (c && c.dur) || va().duration; if (!d) return; scrubIr(Math.max(0, Math.min((c && c.fim ? c.fim - 0.1 : d - 0.05), (e.clientX - r.left) / r.width * d))); }
 var arrBar = false;
-$('barra').addEventListener('pointerdown', function (e) { if (!toc) return; arrBar = true; this.setPointerCapture(e.pointerId); posBarra(e); });
+$('barra').addEventListener('pointerdown', function (e) { if (!toc) return; arrBar = true; this.setPointerCapture(e.pointerId); scrubIni(); posBarra(e); });
 $('barra').addEventListener('pointermove', function (e) { if (arrBar) posBarra(e); });
-$('barra').addEventListener('pointerup', function () { arrBar = false; });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { $('barra').addEventListener(ev, function () { if (!arrBar) return; arrBar = false; scrubFim(); }); });
 var tt;
 function toast(t) { var el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove('on'); }, 900); }
 
@@ -634,7 +659,7 @@ var IC = {
   circulo: SVG('<circle cx="12" cy="12" r="8"/>'), circuloT: SVG('<circle cx="12" cy="12" r="8" stroke-dasharray="3.2 3"/>'),
   spot: SVG('<path d="M9 3h6l3 11H6z" fill="currentColor" stroke="none" opacity=".35"/><ellipse cx="12" cy="17" rx="7" ry="3"/>'),
   lupa: SVG('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M8 10.5h5M10.5 8v5"/>'),
-  desfazer: '↶', limpar: '✕' };
+  desfazer: '↶', limpar: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>' };
 var NOMES = { cursor: 'Sem caneta', caneta: 'Caneta', seta: 'Seta', setaT: 'Seta tracejada', circulo: 'Círculo', circuloT: 'Círculo tracejado', spot: 'Spotlight (destaca uma área e escurece o resto)', lupa: 'Lupa (zoom numa área do vídeo)', desfazer: 'Desfazer último traço', limpar: 'Limpar desenhos' };
 // grupos: o botão mostra a variante escolhida; clicar e segurar (ou o +) abre as outras
 var GRUPOS = { seta: ['seta', 'setaT'], circulo: ['circulo', 'circuloT'] }, VAR = { seta: 'seta', circulo: 'circulo' };
@@ -644,8 +669,11 @@ function fecharMenus() { [].forEach.call(document.querySelectorAll('.ferr-pop'),
 function abrirPop(btn, itens) {
   fecharMenus(); var pop = document.createElement('div'); pop.className = 'ferr-pop'; pop.setAttribute('role', 'menu');
   itens.forEach(function (it) { var o = document.createElement('button'); o.type = 'button'; o.className = it.cls || 'ic'; o.setAttribute('role', 'menuitem'); o.setAttribute('aria-label', it.nome); o.title = it.nome; o.innerHTML = it.html; if (it.on) o.classList.add('on'); o.onclick = function (e) { e.stopPropagation(); fecharMenus(); it.fazer(); }; pop.appendChild(o); });
-  $('ferr').appendChild(pop); pop.style.left = (btn.offsetLeft) + 'px'; pop.style.top = (btn.offsetTop + btn.offsetHeight + 6) + 'px';
-  var pr = pop.getBoundingClientRect(), pc = $('palco').getBoundingClientRect(); if (pr.bottom > pc.bottom - 8) pop.style.top = (btn.offsetTop - pr.height - 6) + 'px';
+  var pc = $('palco').getBoundingClientRect(), br = btn.getBoundingClientRect(); $('palco').appendChild(pop);
+  var pr = pop.getBoundingClientRect(), x = br.right - pc.left + 8, y = br.top - pc.top;
+  if (x + pr.width > pc.width - 8) x = br.left - pc.left - pr.width - 8;
+  if (y + pr.height > pc.height - 8) y = Math.max(8, pc.height - 8 - pr.height);
+  pop.style.left = x + 'px'; pop.style.top = y + 'px';
   var f0 = pop.querySelector('button'); if (f0) f0.focus();
 }
 function segurar(btn, curto, longo) {
@@ -657,8 +685,21 @@ function segurar(btn, curto, longo) {
   btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); longo(); } });
 }
 function usarFer(f) { FER = f; $('palco').classList.toggle('desenhar', FER !== 'cursor'); desenharFerr(); }
+var FERR_FECHADA = false; try { FERR_FECHADA = localStorage.getItem('eoj-aula-ferr') === '0'; } catch (e) {}
+function alternarFerr(abrir) {
+  FERR_FECHADA = !abrir; try { localStorage.setItem('eoj-aula-ferr', abrir ? '1' : '0'); } catch (e) {}
+  if (!abrir) { fecharMenus(); if (FER !== 'cursor') usarFer('cursor'); }
+  desenharFerr(); var f = $('ferr').querySelector(abrir ? '.ic' : '.fabre'); if (f) f.focus();
+}
 function desenharFerr() {
-  var b = $('ferr'); b.innerHTML = '';
+  var b = $('ferr'); b.innerHTML = ''; b.classList.toggle('fechada', FERR_FECHADA);
+  if (FERR_FECHADA) {
+    var ab = document.createElement('button'); ab.type = 'button'; ab.className = 'fabre'; ab.title = 'Abrir a barra de desenho (B)'; ab.setAttribute('aria-label', 'Abrir a barra de desenho');
+    ab.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+    ab.onclick = function (e) { e.stopPropagation(); alternarFerr(true); }; b.appendChild(ab); return;
+  }
+  var fx = document.createElement('button'); fx.type = 'button'; fx.className = 'fx'; fx.textContent = '✕'; fx.title = 'Fechar a barra de desenho (B)'; fx.setAttribute('aria-label', 'Fechar a barra de desenho');
+  fx.onclick = function (e) { e.stopPropagation(); alternarFerr(false); }; b.appendChild(fx);
   BARRA.forEach(function (k) {
     var g = GRUPOS[k], f = g ? VAR[k] : k, x = document.createElement('button'); x.type = 'button';
     var ativo = g ? g.indexOf(FER) >= 0 : FER === k;
@@ -683,7 +724,7 @@ function desenharFerr() {
   var abrirCor = function () { abrirPop(cb, CORES.map(function (c) { return { nome: 'Cor ' + c[1], cls: 'cor', html: '<i style="background:' + c[0] + '"></i>', on: COR === c[0], fazer: function () { COR = c[0]; desenharFerr(); } }; })); };
   segurar(cb, abrirCor, abrirCor); b.appendChild(cb);
 }
-document.addEventListener('pointerdown', function (e) { if (!e.target.closest || !e.target.closest('.ferr')) fecharMenus(); });
+document.addEventListener('pointerdown', function (e) { if (!e.target.closest || !e.target.closest('.ferr,.ferr-pop')) fecharMenus(); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fecharMenus(); });
 function ajustarTela() { var r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); redesenhar(); }
 function pt(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; }
@@ -750,9 +791,11 @@ function dicaFstl(p) { var d = $('fstlDica'); if (!p) { d.hidden = true; return;
 function irFstl(p) { if (!p) return; if (p.ci === toc.c) { va().currentTime = p.t; atualizarBarra(); } else tocarLinha(toc.l, p.ci, p.t); }
 (function () {
   var box = $('fstlSegs'), arr = false;
-  box.addEventListener('pointerdown', function (e) { if (!toc) return; e.stopPropagation(); arr = true; box.setPointerCapture(e.pointerId); dicaFstl(pontoFstl(e)); });
-  box.addEventListener('pointermove', function (e) { if (!toc) return; e.stopPropagation(); $('palco').classList.remove('quieto'); dicaFstl(pontoFstl(e)); });
-  box.addEventListener('pointerup', function (e) { if (!arr || !toc) return; e.stopPropagation(); arr = false; irFstl(pontoFstl(e)); });
+  box.addEventListener('pointerdown', function (e) { if (!toc) return; e.stopPropagation(); arr = true; box.setPointerCapture(e.pointerId); var p = pontoFstl(e); dicaFstl(p); scrubIni(); if (p && p.ci === toc.c) scrubIr(p.t); });
+  box.addEventListener('pointermove', function (e) { if (!toc) return; e.stopPropagation(); $('palco').classList.remove('quieto'); var p = pontoFstl(e); dicaFstl(p); if (arr && p && p.ci === toc.c) scrubIr(p.t); });
+  box.addEventListener('pointerup', function (e) { if (!arr || !toc) return; e.stopPropagation(); arr = false; var p = pontoFstl(e);
+    if (p && p.ci === toc.c) { scrubIr(p.t); scrubFim(); } else { var tocava = SCR.tocava; SCR.on = false; SCR.alvo = null; SCR.v = null; $('palco').classList.remove('scrub'); irFstl(p); if (!tocava) setTimeout(function () { va().pause(); }, 400); } });
+  box.addEventListener('pointercancel', function () { if (arr) { arr = false; scrubFim(); } });
   box.addEventListener('pointerleave', function () { if (!arr) dicaFstl(null); });
   box.addEventListener('click', function (e) { e.stopPropagation(); });
   box.addEventListener('keydown', function (e) { if (!toc) return; if (e.key === 'PageDown') { e.preventDefault(); e.stopPropagation(); avancar(); } else if (e.key === 'PageUp') { e.preventDefault(); e.stopPropagation(); voltar(); } });
@@ -809,7 +852,8 @@ document.addEventListener('keydown', function (e) {
   else if (k === 'n' || k === 'N') { pausadoNoFim = false; avancar(); }
   else if (k === 'p' || k === 'P') voltar();
   else if (k === 'f' || k === 'F') telaCheia();
-  else if (k === 'd' || k === 'D') { FER = FER === 'cursor' ? 'caneta' : 'cursor'; $('palco').classList.toggle('desenhar', FER !== 'cursor'); desenharFerr(); toast(FER === 'cursor' ? 'Caneta desligada' : 'Caneta'); }
+  else if (k === 'b' || k === 'B') { alternarFerr(FERR_FECHADA); toast(FERR_FECHADA ? 'Barra de desenho fechada' : 'Barra de desenho'); }
+  else if (k === 'd' || k === 'D') { if (FERR_FECHADA) { FERR_FECHADA = false; try { localStorage.setItem('eoj-aula-ferr', '1'); } catch (x) {} } FER = FER === 'cursor' ? 'caneta' : 'cursor'; $('palco').classList.toggle('desenhar', FER !== 'cursor'); desenharFerr(); toast(FER === 'cursor' ? 'Caneta desligada' : 'Caneta'); }
   else if (k === 'c' || k === 'C') limparTela();
   else if (k === 'm' || k === 'M') alternarSom();
   else if (k === 'l' || k === 'L') alternarFsl();

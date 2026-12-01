@@ -152,7 +152,7 @@
   function ok(r) { if (r.error) throw r.error; return r.data; }
   B.msg = function (e) {
     var m = (e && (e.message || e.error_description)) || String(e || '');
-    if (/Invalid login credentials/i.test(m)) return L('E-mail ou senha incorretos.');
+    if (/Invalid login credentials/i.test(m)) return /^\/(hub|acesso)/.test(location.pathname) ? 'E-mail ou senha incorretos. Primeiro acesso depois da compra? Clique em “Criar conta grátis” e use o mesmo e-mail da compra.' : L('E-mail ou senha incorretos.');
     if (/already registered|already been registered|User already/i.test(m)) return L('Este e-mail já tem conta. Use "Entrar".');
     if (/Password should be at least|weak/i.test(m)) return L('A senha precisa ter pelo menos 6 caracteres.');
     if (/valid email|invalid format|Unable to validate email/i.test(m)) return L('Digite um e-mail válido.');

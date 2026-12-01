@@ -278,6 +278,33 @@
   };
   H.min = function (seg) { return B.dur(seg); };
 
+  // ---------- Aula sem vídeo, com link externo (ex.: pasta do Drive), no lugar do player ----------
+  H.painelLink = function (op) {
+    var velho = document.getElementById('eoj-player'); if (velho) velho.remove();
+    var host = document.createElement('div');
+    host.id = 'eoj-player';
+    host.style.cssText = 'position:absolute;z-index:5;background:#111111;border-radius:12px;overflow:hidden;display:none';
+    host.innerHTML = '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#FFFFFF">' +
+      '<p style="margin:0;color:#A1C4E6;font-weight:700;font-size:13px;letter-spacing:0.12em;text-transform:uppercase">' + esc(op.selo || 'Módulo extra') + '</p>' +
+      '<p style="margin:0;font-size:clamp(18px,2.4vw,26px);font-weight:700;max-width:620px;line-height:1.25">' + esc(op.titulo) + '</p>' +
+      '<p style="margin:0;font-size:15px;color:#BBBBBB;max-width:520px;line-height:1.5">' + esc(op.texto || 'Este conteúdo fica numa pasta do Google Drive. Ela abre numa nova aba.') + '</p>' +
+      op.links.map(function (l) { return '<a class="eoj-lk" href="' + esc(l.url) + '" target="_blank" rel="noopener" style="font:inherit;font-size:16px;font-weight:700;background:#A1C4E6;color:#111111;border-radius:10px;padding:14px 22px;text-decoration:none;display:inline-flex;align-items:center;gap:8px">' + esc(l.rotulo || 'Abrir pasta no Google Drive') + ' <span aria-hidden="true">↗</span></a>'; }).join('') +
+      '</div>';
+    document.body.appendChild(host);
+    [].forEach.call(host.querySelectorAll('.eoj-lk'), function (a) { a.addEventListener('click', function () { if (B.user) H.salvarProgresso(op.aula, 0, true).catch(function () {}); H.ev('hub_link_extra', { aula_id: op.aula }); if (op.aoConcluir) op.aoConcluir(); }); });
+    function posicionar() {
+      var slot = document.querySelector('[data-player-slot]');
+      if (!slot || !slot.offsetParent) { host.style.display = 'none'; return; }
+      var r = slot.getBoundingClientRect();
+      host.style.display = 'block'; host.style.fontFamily = getComputedStyle(slot).fontFamily;
+      host.style.top = (r.top + window.scrollY) + 'px'; host.style.left = (r.left + window.scrollX) + 'px';
+      host.style.width = r.width + 'px'; host.style.height = r.height + 'px';
+    }
+    window.addEventListener('resize', posicionar);
+    if (window.ResizeObserver) new ResizeObserver(posicionar).observe(document.body);
+    posicionar();
+    return { posicionar: posicionar, tempo: function () { return 0; }, ir: function () {} };
+  };
   // ---------- Player da aula (fica fora da árvore re-renderizada, posicionado sobre [data-player-slot]) ----------
   // opcoes: { aula, video: {vimeo_id, vimeo_hash}, titulo, inicio, aoConcluir, proxima }
   H.player = function (op) {

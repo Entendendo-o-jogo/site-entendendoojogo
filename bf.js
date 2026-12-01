@@ -15,6 +15,7 @@
     hgb4v9ai: ['16gxwqro', 'R$ 299,99', 'R$ 150,00', '3x de R$ 107,06', '3x de R$ 53,53'],  // Tática individual
     f10fzg6x: ['jfgd8fi4', 'R$ 299,99', 'R$ 150,00', '3x de R$ 107,06', '3x de R$ 53,53']   // Consultoria
   };
+  window.__eojBFPromo = PROMO; // usado pelo carrinho (carrinho.js)
   function trocar(a) {
     if (a.__bf) return;
     try {

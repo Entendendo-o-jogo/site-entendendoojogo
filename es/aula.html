@@ -165,8 +165,11 @@ main{padding:14px 20px 28px;display:flex;flex-direction:column;gap:14px}
 .fstl-dica{position:absolute;bottom:30px;transform:translateX(-50%);background:rgba(17,17,17,.94);border:1px solid #333333;color:#FFFFFF;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:700;white-space:nowrap;max-width:60vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .fstl-dica small{display:block;font-size:11px;font-weight:600;color:#BBBBBB}
 .fsl{display:none}
-#palco:fullscreen.comlinhas .fsl{display:flex;flex-direction:column;position:absolute;left:14px;top:14px;bottom:112px;width:min(380px,34vw);background:rgba(17,17,17,.94);border:1px solid #333333;border-radius:14px;z-index:4;overflow:hidden;cursor:default}
+#palco:fullscreen.comlinhas .fsl{display:flex;flex-direction:column;position:absolute;left:14px;top:14px;bottom:112px;width:min(380px,34vw);max-width:none;padding:0;gap:0;background:rgba(17,17,17,.94);border:1px solid #333333;border-radius:14px;z-index:4;overflow:hidden;cursor:default}
 #palco:fullscreen.comlinhas .ferr{left:auto;right:14px;top:auto;bottom:112px}
+.fsl-rs{position:absolute;top:0;right:0;bottom:0;width:10px;cursor:ew-resize;z-index:2;touch-action:none}
+.fsl-rs::after{content:"";position:absolute;top:50%;left:3px;width:4px;height:44px;margin-top:-22px;border-radius:4px;background:#555555;transition:background .15s}
+.fsl-rs:hover::after,.fsl-rs.on::after{background:#FFD400}
 .fsl-top{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #2A2A2A;color:#FFFFFF;font-size:14px}
 .fsl-top button{background:none;border:0;color:#BBBBBB;font-size:16px;cursor:pointer;padding:2px 6px}
 #fslBox{overflow-y:auto;padding:10px 12px 14px;display:flex;flex-direction:column;gap:14px;overscroll-behavior:contain}
@@ -248,7 +251,7 @@ aside .ck input{width:18px;height:18px}
 <div class="ferr" role="toolbar" aria-label="Caneta" id="ferr"></div>
 <div class="hud" id="hud" hidden></div>
 <div class="toast" id="toast"></div>
-<aside class="fsl" id="fsl" aria-label="Linhas da aula"><div class="fsl-top"><b>Linhas da aula</b><button id="fslX" aria-label="Fechar as linhas">✕</button></div><div id="fslBox"></div></aside>
+<aside class="fsl" id="fsl" aria-label="Linhas da aula"><div class="fsl-top"><b>Linhas da aula</b><button id="fslX" aria-label="Fechar as linhas">✕</button></div><div id="fslBox"></div><div class="fsl-rs" id="fslRs" role="separator" aria-orientation="vertical" aria-label="Arraste para alargar o painel" title="Arraste para alargar · duplo clique volta ao tamanho normal"></div></aside>
 <div class="fstl" id="fstl"><div class="fstl-dica" id="fstlDica" hidden></div><div class="fstl-segs" id="fstlSegs" role="slider" aria-label="Linha do tempo da linha inteira" tabindex="0"></div></div>
 <div class="fsbar"><button class="rd" id="fsPrev" aria-label="Vídeo anterior">⏮</button><button class="rd big" id="fsPlay" aria-label="Tocar ou pausar">▶</button><button class="rd" id="fsNext" aria-label="Próximo vídeo">⏭</button><span class="tempo" id="fsTempo"></span><button class="rd" id="fsLin" aria-label="Mostrar as linhas" title="Linhas (L)" style="width:auto;white-space:nowrap;padding:0 12px;font-size:13px;font-weight:800">☰ Linhas</button><span class="fsvel"><button class="rd" id="fsVel" aria-label="Velocidade" aria-haspopup="true" aria-expanded="false" title="Velocidade (↑/↓)" style="width:auto;min-width:52px;padding:0 10px;font-size:13px;font-weight:800">1×</button><div class="fsvel-m" id="fsVelM" role="group" aria-label="Velocidade" hidden></div></span><button class="rd" id="fsSom" aria-label="Som">🔊</button><button class="rd" id="fsSair" aria-label="Sair da tela cheia">✕</button></div>
 </div>
@@ -836,6 +839,18 @@ $('fslX').onclick = function (e) { e.stopPropagation(); alternarFsl(false); };
 $('fsl').addEventListener('click', function (e) { e.stopPropagation(); var x = e.target.closest('[data-fl]'); if (!x) return; tocarLinha(+x.dataset.fl, +x.dataset.fc); setTimeout(desenharFsl, 50); });
 $('fsl').addEventListener('pointermove', function (e) { e.stopPropagation(); $('palco').classList.remove('quieto'); });
 $('fsl').addEventListener('wheel', function (e) { e.stopPropagation(); }, { passive: true });
+// alargar o painel das linhas
+(function () {
+  var rs = $('fslRs'), fsl = $('fsl'), ini = null;
+  function aplicar(w) { if (w) fsl.style.width = Math.round(Math.max(260, Math.min(window.innerWidth * 0.85, w))) + 'px'; else fsl.style.width = ''; }
+  try { var w0 = +localStorage.getItem('eoj-aula-fslw'); if (w0) aplicar(w0); } catch (e) {}
+  rs.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); ini = { x: e.clientX, w: fsl.getBoundingClientRect().width }; rs.classList.add('on'); rs.setPointerCapture(e.pointerId); });
+  rs.addEventListener('pointermove', function (e) { if (!ini) return; e.stopPropagation(); aplicar(ini.w + e.clientX - ini.x); });
+  function fim(e) { if (!ini) return; ini = null; rs.classList.remove('on'); try { localStorage.setItem('eoj-aula-fslw', parseInt(fsl.style.width, 10) || ''); } catch (er) {} }
+  rs.addEventListener('pointerup', fim); rs.addEventListener('pointercancel', fim);
+  rs.addEventListener('dblclick', function (e) { e.stopPropagation(); aplicar(0); try { localStorage.removeItem('eoj-aula-fslw'); } catch (er) {} });
+  rs.addEventListener('click', function (e) { e.stopPropagation(); });
+})();
 // arrastar para mudar a ordem nas linhas da tela cheia
 var fslArr = null;
 function fslLimpar() { [].forEach.call($('fsl').querySelectorAll('.ins-cima,.ins-baixo,.alvo,.arrast'), function (x) { x.classList.remove('ins-cima', 'ins-baixo', 'alvo', 'arrast'); }); }

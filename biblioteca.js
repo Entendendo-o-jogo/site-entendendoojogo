@@ -183,6 +183,25 @@
     if (!todos) q = q.eq('publicado', true);
     return q.then(ok);
   };
+  // ---------- Sistemas táticos ----------
+  B.sistemasEquipes = function () { return sb.from('sistemas_equipes').select('*').order('equipe').then(ok); };
+  B.salvarSistema = function (r) {
+    var d = { equipe: r.equipe, temporada: r.temporada || null, treinador: r.treinador || null, sem_bola: r.sem_bola || null, com_bola: r.com_bola || null, bloco: r.bloco || null, nota: r.nota || null, publicado: r.publicado !== false };
+    return (r.id ? sb.from('sistemas_equipes').update(d).eq('id', r.id) : sb.from('sistemas_equipes').insert(d)).then(ok);
+  };
+  B.excluirSistema = function (id) { return sb.from('sistemas_equipes').delete().eq('id', id).then(ok); };
+  B.normSistema = function (t) { var m = String(t || '').replace(/\s+/g, '').match(/^[1-6](?:[-–][1-6]){1,4}$/); return m ? m[0].replace(/–/g, '-') : ''; };
+  B.sistemasDoTitulo = function (t) {
+    var out = [], re = /(^|[^\d-])([1-6](?:-[1-6]){2,4})(?![\d-])/g, m;
+    while ((m = re.exec(String(t || '')))) { var n = m[2].split('-').reduce(function (a, b) { return a + +b; }, 0); if (n === 10 && out.indexOf(m[2]) < 0) out.push(m[2]); }
+    return out;
+  };
+  // pontos do desenho (campo em pé, ataque para cima), em % da largura/altura
+  B.pontosSistema = function (sis) {
+    var lin = String(sis || '').split('-').map(Number).filter(Boolean), pts = [{ x: 50, y: 91 }], n = lin.length;
+    lin.forEach(function (q, i) { var y = n === 1 ? 50 : 74 - i * (56 / (n - 1)); for (var k = 0; k < q; k++) pts.push({ x: q === 1 ? 50 : 14 + k * (72 / (q - 1)), y: y }); });
+    return pts;
+  };
   B.clipe = function (id) { return sb.from('clipes').select('*').eq('id', id).maybeSingle().then(ok); };
   B.salvarClipe = function (c) {
     var id = c.id; var d = {}; for (var k in c) if (k !== 'id' && k !== 'criado_em') d[k] = c[k];

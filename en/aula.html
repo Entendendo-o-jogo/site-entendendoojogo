@@ -190,6 +190,10 @@ main{padding:14px 20px 28px;display:flex;flex-direction:column;gap:14px}
 .fsvel-m{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:rgba(17,17,17,.96);border:1px solid #333333;border-radius:99px;padding:6px 8px;white-space:nowrap}
 .fsvel-m[hidden]{display:none}
 .fsvel-m span{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#A6A6A6;margin:0 2px 0 4px}
+.fsl-c .ren{flex:0 0 auto;background:none;border:0;color:#888888;font-size:13px;padding:0 2px;cursor:pointer;opacity:0}
+.fsl-c:hover .ren,.fsl-c.on .ren{opacity:1}
+.fsl-c .ren:hover{color:#FFD400}
+.nm-ed{flex:1;min-width:0;background:#0B0B0C;color:#FFFFFF;border:1px solid #FFD400;border-radius:6px;padding:4px 6px;font:inherit;font-size:13px}
 .fsl-c .nm1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ctrl{background:#141414;border:1px solid #262626;border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
 .barra{position:relative;height:30px;cursor:pointer}
@@ -279,7 +283,7 @@ Trackpad no vídeo: dois dedos para os lados = avançar/voltar · pinça = veloc
 </aside>
 </div>
 <section aria-label="Linhas da aula">
-<div class="linhas-top"><h2>Linhas da aula</h2><span class="dica">Arraste vídeos entre linhas ou do Finder para uma linha · clique em ▶ para tocar a linha inteira · clique num vídeo para começar por ele</span></div>
+<div class="linhas-top"><h2>Linhas da aula</h2><span class="dica">Arraste vídeos entre linhas ou do Finder para uma linha · clique em ▶ para tocar a linha inteira · clique num vídeo para começar por ele · duplo clique no nome para renomear</span></div>
 <div id="linhas" style="display:flex;flex-direction:column;gap:10px;margin-top:10px"></div>
 </section>
 </main>
@@ -302,7 +306,7 @@ function tx(modo) { return db.transaction('roteiros', modo).objectStore('roteiro
 function todos() { return new Promise(function (ok) { var r = tx('readonly').getAll(); r.onsuccess = function () { ok(r.result || []); }; r.onerror = function () { ok([]); }; }); }
 var salvarT;
 function salvar() { clearTimeout(salvarT); salvarT = setTimeout(function () {
-  var copia = { id: R.id, nome: R.nome, semSom: !!R.semSom, atualizado: Date.now(), linhas: R.linhas.map(function (l) { return { id: l.id, nome: l.nome, pasta: l.pasta || null, clips: l.clips.map(function (c) { return { id: c.id, nome: c.nome, handle: c.handle || null, ini: c.ini, fim: c.fim, vel: c.vel, pausar: c.pausar, mudo: c.mudo, dur: c.dur }; }) }; }) };
+  var copia = { id: R.id, nome: R.nome, semSom: !!R.semSom, atualizado: Date.now(), linhas: R.linhas.map(function (l) { return { id: l.id, nome: l.nome, pasta: l.pasta || null, clips: l.clips.map(function (c) { return { id: c.id, nome: c.nome, arq: c.arq || null, handle: c.handle || null, ini: c.ini, fim: c.fim, vel: c.vel, pausar: c.pausar, mudo: c.mudo, dur: c.dur }; }) }; }) };
   try { tx('readwrite').put(copia); } catch (e) { console.warn(e); }
 }, 300); }
 
@@ -387,7 +391,7 @@ $('fIn').addEventListener('change', function () { var li = this.dataset.li; adic
 // ---------- linhas ----------
 var arrasto = null;
 function desenharLinhas() {
-  var box = $('linhas'); box.innerHTML = '';
+  if (typeof EDIT !== 'undefined' && EDIT) return; var box = $('linhas'); box.innerHTML = '';
   R.linhas.forEach(function (l, li) {
     var tot = l.clips.reduce(function (a, c) { return a + Math.max(0, (c.fim || c.dur || 0) - (c.ini || 0)) / (c.vel || 1); }, 0);
     var d = document.createElement('div'); d.className = 'linha' + (toc && toc.l === li ? ' on' : '') + (l.oculta ? ' oculta' : ''); d.dataset.li = li;
@@ -624,7 +628,7 @@ $('palco').addEventListener('wheel', function (e) {
 function painel() {
   var box = $('painel'), c = clipDe(sel);
   if (!c) { box.innerHTML = '<p class="dica" style="margin:0">Clique num vídeo das linhas para ver as opções.</p>'; return; }
-  box.innerHTML = '<div style="display:flex;flex-direction:column;gap:12px"><div class="nm">' + esc(c.nome) + '</div>' +
+  box.innerHTML = '<div style="display:flex;flex-direction:column;gap:12px"><label>Nome do vídeo<input type="text" id="pNome" value="' + esc(c.nome) + '"></label>' + (c.arq && c.arq !== c.nome ? '<p class="dica" style="margin:-6px 0 0">Arquivo original: ' + esc(c.arq) + '</p>' : '') +
     '<div class="g2"><label>Início do recorte<input type="text" id="pIni" value="' + fmt(c.ini) + '"></label><label>Fim do recorte<input type="text" id="pFim" value="' + (c.fim ? fmt(c.fim) : '') + '" placeholder="até o fim"></label></div>' +
     '<div class="g2"><button class="bt" id="pMI">Marcar início (I)</button><button class="bt" id="pMO">Marcar fim (O)</button></div>' +
     '<button class="bt" id="pLimpa">Tirar recorte</button>' +
@@ -635,6 +639,8 @@ function painel() {
     '<p class="dica" style="margin:0">O recorte não mexe no arquivo do HD: só define o trecho que toca na aula. O download do trecho recortado entra na próxima versão.</p></div>';
   var parse = function (s) { s = String(s).trim(); if (!s) return null; var p = s.split(':').map(Number); return p.length > 1 ? p[0] * 60 + p[1] : p[0]; };
   var ehTocando = function () { return toc && sel && toc.l === sel.l && toc.c === sel.c; };
+  $('pNome').onchange = function () { renomearClip(c, this.value); };
+  $('pNome').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } };
   $('pIni').onchange = function () { c.ini = Math.max(0, parse(this.value) || 0); salvar(); desenharLinhas(); atualizarBarra(); };
   $('pFim').onchange = function () { var f = parse(this.value); c.fim = f && f > (c.ini || 0) ? f : null; salvar(); desenharLinhas(); atualizarBarra(); };
   $('pMI').onclick = function () { if (!ehTocando()) return toast('Toque este vídeo primeiro'); c.ini = Math.round(va().currentTime * 10) / 10; if (c.fim && c.fim <= c.ini) c.fim = null; salvar(); painel(); desenharLinhas(); atualizarBarra(); toast('Início marcado'); };
@@ -818,11 +824,11 @@ document.addEventListener('fullscreenchange', function () { fstlChave = ''; setT
 
 // ---------- linhas na tela cheia ----------
 function desenharFsl() {
-  var b = $('fslBox'); if (!b || !R) return;
+  var b = $('fslBox'); if (!b || !R || EDIT) return;
   b.innerHTML = R.linhas.map(function (l, li) {
     if (l.oculta) return '';
     return '<div class="fsl-l" data-fli="' + li + '"><h3><span>' + esc(l.nome) + '</span>' + (l.clips.length ? '<button data-fl="' + li + '" data-fc="0">▶ Tocar linha</button>' : '') + '</h3>' +
-      (l.clips.length ? l.clips.map(function (c, ci) { var on = toc && toc.l === li && toc.c === ci; return '<button class="fsl-c' + (on ? ' on' : '') + '" draggable="true" data-fl="' + li + '" data-fc="' + ci + '" title="' + esc(c.nome) + ' · arraste para mudar a ordem"><span class="pega" aria-hidden="true">⋮⋮</span><span class="num">' + (ci + 1) + '</span><span class="nm1">' + esc(c.nome) + '</span></button>'; }).join('') : '<span style="font-size:12px;color:#777777">Linha vazia</span>') + '</div>';
+      (l.clips.length ? l.clips.map(function (c, ci) { var on = toc && toc.l === li && toc.c === ci; return '<button class="fsl-c' + (on ? ' on' : '') + '" draggable="true" data-fl="' + li + '" data-fc="' + ci + '" title="' + esc(c.nome) + ' · arraste para mudar a ordem"><span class="pega" aria-hidden="true">⋮⋮</span><span class="num">' + (ci + 1) + '</span><span class="nm1">' + esc(c.nome) + '</span><span class="ren" data-ren-c="' + li + ':' + ci + '" role="button" aria-label="Renomear vídeo" title="Renomear (ou duplo clique no nome)">✎</span></button>'; }).join('') : '<span style="font-size:12px;color:#777777">Linha vazia</span>') + '</div>';
   }).join('');
   var on = b.querySelector('.fsl-c.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
 }
@@ -851,6 +857,45 @@ $('fsl').addEventListener('wheel', function (e) { e.stopPropagation(); }, { pass
   rs.addEventListener('dblclick', function (e) { e.stopPropagation(); aplicar(0); try { localStorage.removeItem('eoj-aula-fslw'); } catch (er) {} });
   rs.addEventListener('click', function (e) { e.stopPropagation(); });
 })();
+// renomear vídeos
+function renomearClip(c, novo) {
+  if (!c) return; novo = String(novo == null ? '' : novo).trim();
+  if (!c.arq) c.arq = c.nome;
+  c.nome = novo || c.arq; if (c.nome === c.arq) c.arq = null;
+  salvar(); desenharLinhas(); fslMarc = ''; desenharFsl(); painel(); atualizarHud(); toast(novo ? 'Vídeo renomeado' : 'Nome original de volta');
+}
+var EDIT = false;
+function editarNome(tipo, li, ci) {
+  setTimeout(function () {
+    var c = R.linhas[li] && R.linhas[li].clips[ci]; if (!c || EDIT) return;
+    var host = tipo === 'fsl' ? $('fsl').querySelector('.fsl-c[data-fl="' + li + '"][data-fc="' + ci + '"]') : $('linhas').querySelector('.clip[data-li="' + li + '"][data-ci="' + ci + '"]');
+    if (!host) return; EDIT = true;
+    var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'nm-ed'; inp.value = c.nome; inp.setAttribute('aria-label', 'Nome do vídeo');
+    var caixa, span;
+    if (tipo === 'fsl') { caixa = document.createElement('div'); caixa.className = 'fsl-c on'; caixa.style.cursor = 'text'; caixa.innerHTML = '<span class="num">' + (ci + 1) + '</span>'; caixa.appendChild(inp); host.style.display = 'none'; host.parentNode.insertBefore(caixa, host.nextSibling); }
+    else { span = host.querySelector('.nm1'); span.style.display = 'none'; span.parentNode.insertBefore(inp, span.nextSibling); host.draggable = false; }
+    var feito = false;
+    function fim(salva) {
+      if (feito) return; feito = true; var v = inp.value; EDIT = false;
+      if (caixa) { caixa.remove(); host.style.display = ''; } else { inp.remove(); span.style.display = ''; host.draggable = true; }
+      if (salva && v.trim() !== c.nome) renomearClip(c, v); else { desenharLinhas(); fslMarc = ''; desenharFsl(); }
+    }
+    ['click', 'mousedown', 'pointerdown', 'dblclick', 'dragstart'].forEach(function (t) { inp.addEventListener(t, function (e) { e.stopPropagation(); }); });
+    inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); fim(true); } else if (e.key === 'Escape') { e.preventDefault(); fim(false); } });
+    inp.addEventListener('keyup', function (e) { e.stopPropagation(); }); inp.addEventListener('keypress', function (e) { e.stopPropagation(); });
+    inp.addEventListener('blur', function () { fim(true); });
+    inp.focus(); inp.select();
+  }, 120);
+}
+$('fsl').addEventListener('click', function (e) { var r = e.target.closest('[data-ren-c]'); if (!r) return; e.stopImmediatePropagation(); e.preventDefault(); var pp = r.dataset.renC.split(':'); editarNome('fsl', +pp[0], +pp[1]); }, true);
+var ultClique = { k: '', t: 0 };
+function duploClique(e, k, tipo, li, ci) {
+  var agora = Date.now();
+  if (ultClique.k === k && agora - ultClique.t < 450) { ultClique = { k: '', t: 0 }; e.stopImmediatePropagation(); e.preventDefault(); editarNome(tipo, li, ci); return true; }
+  ultClique = { k: k, t: agora }; return false;
+}
+$('fsl').addEventListener('click', function (e) { var k = e.target.closest('.fsl-c[data-fl]'); if (!k || e.target.closest('.nm-ed')) return; duploClique(e, 'f' + k.dataset.fl + ':' + k.dataset.fc, 'fsl', +k.dataset.fl, +k.dataset.fc); }, true);
+$('linhas').addEventListener('click', function (e) { var k = e.target.closest('.clip'); if (!k || e.target.closest('.nm-ed')) return; duploClique(e, 'l' + k.dataset.li + ':' + k.dataset.ci, 'lin', +k.dataset.li, +k.dataset.ci); }, true);
 // arrastar para mudar a ordem nas linhas da tela cheia
 var fslArr = null;
 function fslLimpar() { [].forEach.call($('fsl').querySelectorAll('.ins-cima,.ins-baixo,.alvo,.arrast'), function (x) { x.classList.remove('ins-cima', 'ins-baixo', 'alvo', 'arrast'); }); }

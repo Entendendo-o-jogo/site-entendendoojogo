@@ -219,8 +219,9 @@
   H.addClipeAula = function (aula, clipe, ordem) { return sb.from('aula_clipes').insert({ aula_id: aula, clipe_id: clipe, ordem: ordem || 0 }).then(ok); };
   H.tirarClipeAula = function (aula, clipe) { return sb.from('aula_clipes').delete().eq('aula_id', aula).eq('clipe_id', clipe).then(ok); };
   // Admin: janela para buscar clipes da Biblioteca pelo nome e adicionar à aula
-  H.escolherClipes = function (aula, jaIds, aoMudar) {
-    var ja = {}; (jaIds || []).forEach(function (x) { ja[x] = 1; }); var mudou = false, todos = [];
+  H.escolherClipes = function (aula, jaIds, aoMudar, plIds) {
+    var ja = {}; (jaIds || []).forEach(function (x) { ja[x] = 1; }); var mudou = false, todos = [], daPl = {}, outras = {};
+    (plIds || []).forEach(function (x) { daPl[x] = 1; });
     var sa = function (t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
     var fundo = document.createElement('div');
     fundo.setAttribute('role', 'dialog'); fundo.setAttribute('aria-modal', 'true'); fundo.setAttribute('aria-label', 'Adicionar vídeos da Biblioteca EOJ');
@@ -243,16 +244,26 @@
     });
     function desenhar() {
       var q = sa(busca.value).trim(), r = todos.filter(function (c) { return !q || sa([c.titulo, c.equipe, c.jogador, c.treinador, c.competicao].join(' ')).indexOf(q) >= 0; });
+      var naAula = {}; Object.keys(ja).forEach(function (k) { naAula[k] = 1; }); Object.keys(daPl).forEach(function (k) { naAula[k] = 1; });
+      if (!q) r = r.filter(function (c) { return true; });
+      r.sort(function (a, b) { return (naAula[b.id] ? 1 : 0) - (naAula[a.id] ? 1 : 0); }); // os que já estão na aula primeiro
       var n = r.length; r = r.slice(0, 80);
-      info.textContent = (q ? n + ' clipe' + (n === 1 ? '' : 's') + ' encontrado' + (n === 1 ? '' : 's') : todos.length + ' clipes na Biblioteca') + (n > 80 ? ' · mostrando 80, refine a busca' : '') + ' · ' + Object.keys(ja).length + ' nesta aula';
-      lista.innerHTML = r.length ? r.map(function (c) { var on = !!ja[c.id];
-        return '<div style="display:flex;gap:12px;align-items:center;padding:8px;border-bottom:1px solid #F0F0F0">' +
+      info.textContent = (q ? n + ' clipe' + (n === 1 ? '' : 's') + ' encontrado' + (n === 1 ? '' : 's') : todos.length + ' clipes na Biblioteca') + (n > 80 ? ' · mostrando 80, refine a busca' : '') + ' · ' + Object.keys(naAula).length + ' nesta aula';
+      lista.innerHTML = r.length ? r.map(function (c) { var on = !!ja[c.id], pl = !on && !!daPl[c.id], est = on || pl, out = (outras[c.id] || []).filter(function (x) { return x.id !== aula; });
+        return '<div style="display:flex;gap:12px;align-items:center;padding:8px;border-bottom:1px solid #F0F0F0;' + (est ? 'background:#EEF4FA;border-left:4px solid #4A79A6;border-radius:6px' : 'border-left:4px solid transparent') + '">' +
           '<span style="flex:0 0 auto;width:96px;aspect-ratio:16/10;border-radius:6px;background:#1C1C1C ' + (c.thumb ? 'url(' + esc(c.thumb) + ') center/cover' : '') + '"></span>' +
-          '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600;line-height:1.35">' + esc(c.titulo) + '</span><span style="font-size:12px;color:#555555">' + esc([c.equipe, c.competicao, c.temporada, c.duracao].filter(Boolean).join(' · ')) + '</span></span>' +
-          '<button type="button" data-add="' + c.id + '" aria-pressed="' + on + '" style="flex:0 0 auto;font:inherit;font-size:13px;font-weight:700;border-radius:8px;padding:8px 12px;cursor:pointer;border:1.5px solid ' + (on ? '#111111;background:#111111;color:#FFFFFF' : '#A1C4E6;background:#A1C4E6;color:#111111') + '">' + (on ? '✓ Na aula' : '+ Adicionar') + '</button></div>'; }).join('')
+          '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600;line-height:1.35">' + esc(c.titulo) + '</span><span style="font-size:12px;color:#555555">' + esc([c.equipe, c.competicao, c.temporada, c.duracao].filter(Boolean).join(' · ')) + '</span>' +
+          (est ? '<span style="font-size:12px;font-weight:700;color:#1F3B57">✓ Já está nesta aula' + (pl ? ' (pela playlist ligada)' : '') + '</span>' : '') +
+          (out.length ? '<span style="font-size:12px;color:#8A5A00">Também em: ' + esc(out.slice(0, 2).map(function (x) { return x.nome; }).join(' · ')) + (out.length > 2 ? ' e mais ' + (out.length - 2) : '') + '</span>' : '') + '</span>' +
+          (pl ? '<span style="flex:0 0 auto;font-size:12px;font-weight:700;color:#4A79A6;padding:8px 4px;text-align:center;max-width:110px">Na playlist</span>' :
+          '<button type="button" data-add="' + c.id + '" aria-pressed="' + on + '" style="flex:0 0 auto;font:inherit;font-size:13px;font-weight:700;border-radius:8px;padding:8px 12px;cursor:pointer;border:1.5px solid ' + (on ? '#111111;background:#111111;color:#FFFFFF' : '#A1C4E6;background:#A1C4E6;color:#111111') + '">' + (on ? '✓ Na aula' : '+ Adicionar') + '</button>') + '</div>'; }).join('')
         : '<p style="margin:16px 4px;color:#555555;font-size:14px">Nenhum clipe com esse nome.</p>';
     }
     busca.addEventListener('input', desenhar);
+    sb.from('aula_clipes').select('clipe_id, aula_id, aulas(titulo, modulos(cursos(titulo)))').limit(5000).then(function (r) {
+      (r.data || []).forEach(function (x) { var a = x.aulas || {}, cu = ((a.modulos || {}).cursos || {}).titulo; (outras[x.clipe_id] = outras[x.clipe_id] || []).push({ id: x.aula_id, nome: (cu ? cu + ' · ' : '') + (a.titulo || 'aula ' + x.aula_id) }); });
+      if (todos.length) desenhar();
+    }, function () {});
     (B.clipes ? B.clipes() : Promise.resolve([])).then(function (l) { todos = (l || []).filter(function (c) { return c.vimeo_id; }); desenhar(); setTimeout(function () { busca.focus(); }, 50); })
       .catch(function () { info.textContent = 'Não foi possível carregar os clipes da Biblioteca.'; });
   };

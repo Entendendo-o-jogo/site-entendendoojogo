@@ -96,6 +96,15 @@ main{padding:14px 20px 28px;display:flex;flex-direction:column;gap:14px}
 .clip .mt{flex:0 0 auto;font-size:11px;font-weight:700;color:#8A8A8A;white-space:nowrap}
 .clip .rec{flex:0 0 auto;font-size:10px;font-weight:800;background:#FFD400;color:#111111;border-radius:4px;padding:1px 5px}
 .clip.sel{border-color:#A1C4E6}
+.clip .x{flex:0 0 auto;width:20px;height:20px;border:0;border-radius:5px;background:transparent;color:#8A8A8A;font-size:13px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;opacity:0}
+.clip:hover .x,.clip.sel .x,.clip:focus-within .x{opacity:1}
+.clip .x:hover{background:#3A1A1A;color:#FF8A80}
+.fsl-c .tira{flex:0 0 auto;color:#888888;font-size:13px;padding:0 2px;cursor:pointer;opacity:0}
+.fsl-c:hover .tira,.fsl-c.on .tira{opacity:1}
+.fsl-c .tira:hover{color:#FF8A80}
+.desf{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:60;display:none;align-items:center;gap:14px;background:#1E1E1E;color:#FFFFFF;border:1px solid #333333;border-radius:12px;padding:10px 12px 10px 16px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.desf.on{display:flex}
+.desf button{font:inherit;font-size:14px;font-weight:800;background:#FFD400;color:#111111;border:0;border-radius:8px;padding:7px 12px;cursor:pointer}
 .clip.tocando{border-color:#FFD400}
 .clip.off{opacity:.5}
 .clip .th{position:relative;height:68px;border-radius:6px;background:#1E3A28;overflow:hidden}
@@ -254,7 +263,7 @@ aside .ck input{width:18px;height:18px}
 <div class="vaz" id="vaz"><b>Adicione vídeos para começar</b><span>Use "Adicionar vídeos do HD" ou arraste arquivos do Finder para uma linha.</span></div>
 <div class="ferr" role="toolbar" aria-label="Caneta" id="ferr"></div>
 <div class="hud" id="hud" hidden></div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast"></div><div class="desf" id="desf" role="status"><span id="desfTx"></span><button type="button" id="desfBt">Desfazer</button></div>
 <aside class="fsl" id="fsl" aria-label="Linhas da aula"><div class="fsl-top"><b>Linhas da aula</b><button id="fslX" aria-label="Fechar as linhas">✕</button></div><div id="fslBox"></div><div class="fsl-rs" id="fslRs" role="separator" aria-orientation="vertical" aria-label="Arraste para alargar o painel" title="Arraste para alargar · duplo clique volta ao tamanho normal"></div></aside>
 <div class="fstl" id="fstl"><div class="fstl-dica" id="fstlDica" hidden></div><div class="fstl-segs" id="fstlSegs" role="slider" aria-label="Linha do tempo da linha inteira" tabindex="0"></div></div>
 <div class="fsbar"><button class="rd" id="fsPrev" aria-label="Vídeo anterior">⏮</button><button class="rd big" id="fsPlay" aria-label="Tocar ou pausar">▶</button><button class="rd" id="fsNext" aria-label="Próximo vídeo">⏭</button><span class="tempo" id="fsTempo"></span><button class="rd" id="fsLin" aria-label="Mostrar as linhas" title="Linhas (L)" style="width:auto;white-space:nowrap;padding:0 12px;font-size:13px;font-weight:800">☰ Linhas</button><span class="fsvel"><button class="rd" id="fsVel" aria-label="Velocidade" aria-haspopup="true" aria-expanded="false" title="Velocidade (↑/↓)" style="width:auto;min-width:52px;padding:0 10px;font-size:13px;font-weight:800">1×</button><div class="fsvel-m" id="fsVelM" role="group" aria-label="Velocidade" hidden></div></span><button class="rd" id="fsSom" aria-label="Som">🔊</button><button class="rd" id="fsSair" aria-label="Sair da tela cheia">✕</button></div>
@@ -407,7 +416,8 @@ function desenharLinhas() {
       var dur = c.dur ? fmt(((c.fim || c.dur) - (c.ini || 0)) / (c.vel || 1)) : '';
       k.title = c.nome;
       k.innerHTML = '<span class="num">' + (ci + 1) + '</span><span class="nm1">' + esc(c.nome) + '</span>' + (c.ini || c.fim ? '<span class="rec">recorte</span>' : '') +
-        '<span class="mt">' + [c.vel !== 1 ? String(c.vel).replace('.', ',') + '×' : '', c.pausar ? '❚❚' : '', dur].filter(Boolean).join(' · ') + '</span>';
+        '<span class="mt">' + [c.vel !== 1 ? String(c.vel).replace('.', ',') + '×' : '', c.pausar ? '❚❚' : '', dur].filter(Boolean).join(' · ') + '</span>' +
+        '<button type="button" class="x" data-tira="' + li + ':' + ci + '" draggable="false" aria-label="Tirar ' + esc(c.nome) + ' da linha" title="Tirar da linha (Delete)">✕</button>';
       cl.appendChild(k);
     });
     if (!l.clips.length) { var v = document.createElement('span'); v.className = 'vazio'; v.textContent = 'Linha vazia: arraste vídeos aqui ou use "+ Vídeos".'; cl.appendChild(v); }
@@ -649,7 +659,7 @@ function painel() {
   $('pVel').onchange = function () { c.vel = +this.value; if (ehTocando()) va().playbackRate = c.vel; salvar(); desenharLinhas(); atualizarHud(); };
   $('pPausa').onchange = function () { c.pausar = this.checked; salvar(); desenharLinhas(); };
   $('pMudo').onchange = function () { c.mudo = this.checked; if (ehTocando()) va().muted = c.mudo || !!R.semSom; salvar(); };
-  $('pRem').onclick = function () { var l = R.linhas[sel.l], era = ehTocando(); l.clips.splice(sel.c, 1); if (era) parar(); else { var t = clipDe(toc); toc = acharPos(t); } sel = null; precarregado = null; salvar(); desenharLinhas(); painel(); };
+  $('pRem').onclick = function () { tirarClip(sel.l, sel.c); };
 }
 
 // ---------- caneta ----------
@@ -828,7 +838,7 @@ function desenharFsl() {
   b.innerHTML = R.linhas.map(function (l, li) {
     if (l.oculta) return '';
     return '<div class="fsl-l" data-fli="' + li + '"><h3><span>' + esc(l.nome) + '</span>' + (l.clips.length ? '<button data-fl="' + li + '" data-fc="0">▶ Tocar linha</button>' : '') + '</h3>' +
-      (l.clips.length ? l.clips.map(function (c, ci) { var on = toc && toc.l === li && toc.c === ci; return '<button class="fsl-c' + (on ? ' on' : '') + '" draggable="true" data-fl="' + li + '" data-fc="' + ci + '" title="' + esc(c.nome) + ' · arraste para mudar a ordem"><span class="pega" aria-hidden="true">⋮⋮</span><span class="num">' + (ci + 1) + '</span><span class="nm1">' + esc(c.nome) + '</span><span class="ren" data-ren-c="' + li + ':' + ci + '" role="button" aria-label="Renomear vídeo" title="Renomear (ou duplo clique no nome)">✎</span></button>'; }).join('') : '<span style="font-size:12px;color:#777777">Linha vazia</span>') + '</div>';
+      (l.clips.length ? l.clips.map(function (c, ci) { var on = toc && toc.l === li && toc.c === ci; return '<button class="fsl-c' + (on ? ' on' : '') + '" draggable="true" data-fl="' + li + '" data-fc="' + ci + '" title="' + esc(c.nome) + ' · arraste para mudar a ordem"><span class="pega" aria-hidden="true">⋮⋮</span><span class="num">' + (ci + 1) + '</span><span class="nm1">' + esc(c.nome) + '</span><span class="ren" data-ren-c="' + li + ':' + ci + '" role="button" aria-label="Renomear vídeo" title="Renomear (ou duplo clique no nome)">✎</span><span class="tira" data-tira-f="' + li + ':' + ci + '" role="button" aria-label="Tirar vídeo da linha" title="Tirar da linha">✕</span></button>'; }).join('') : '<span style="font-size:12px;color:#777777">Linha vazia</span>') + '</div>';
   }).join('');
   var on = b.querySelector('.fsl-c.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
 }
@@ -857,6 +867,34 @@ $('fsl').addEventListener('wheel', function (e) { e.stopPropagation(); }, { pass
   rs.addEventListener('dblclick', function (e) { e.stopPropagation(); aplicar(0); try { localStorage.removeItem('eoj-aula-fslw'); } catch (er) {} });
   rs.addEventListener('click', function (e) { e.stopPropagation(); });
 })();
+// tirar vídeo de uma linha (com desfazer)
+var desfeito = null, desfT = 0;
+function tirarClip(li, ci) {
+  var l = R.linhas[li]; if (!l || !l.clips[ci]) return;
+  var era = toc && toc.l === li && toc.c === ci, tocando = clipDe(toc), selec = clipDe(sel);
+  var c = l.clips.splice(ci, 1)[0];
+  if (era) parar(); else toc = acharPos(tocando);
+  sel = selec && selec !== c ? acharPos(selec) : null;
+  precarregado = null; fslMarc = ''; salvar(); desenharLinhas(); desenharFsl(); painel(); atualizarHud();
+  desfeito = { l: l, ci: ci, c: c };
+  var d = $('desf'); (document.fullscreenElement || document.body).appendChild(d);
+  $('desfTx').textContent = 'Vídeo tirado de ' + l.nome + '.'; d.classList.add('on');
+  clearTimeout(desfT); desfT = setTimeout(function () { d.classList.remove('on'); desfeito = null; }, 7000);
+}
+function desfazerTirar() {
+  if (!desfeito) return; var x = desfeito, li = R.linhas.indexOf(x.l); desfeito = null; $('desf').classList.remove('on');
+  if (li < 0) return; var tocando = clipDe(toc), selec = clipDe(sel);
+  x.l.clips.splice(Math.min(x.ci, x.l.clips.length), 0, x.c); toc = acharPos(tocando); sel = acharPos(selec);
+  precarregado = null; fslMarc = ''; salvar(); desenharLinhas(); desenharFsl(); painel(); atualizarHud(); toast('Vídeo de volta');
+}
+$('desfBt').onclick = function (e) { e.stopPropagation(); desfazerTirar(); };
+$('linhas').addEventListener('click', function (e) { var x = e.target.closest('[data-tira]'); if (!x) return; e.stopImmediatePropagation(); e.preventDefault(); var pp = x.dataset.tira.split(':'); tirarClip(+pp[0], +pp[1]); }, true);
+$('fsl').addEventListener('click', function (e) { var x = e.target.closest('[data-tira-f]'); if (!x) return; e.stopImmediatePropagation(); e.preventDefault(); var pp = x.dataset.tiraF.split(':'); tirarClip(+pp[0], +pp[1]); }, true);
+document.addEventListener('keydown', function (e) {
+  var t = e.target; if (t.matches && t.matches('input, select, textarea, [contenteditable]')) return;
+  if ((e.key === 'z' || e.key === 'Z') && (e.metaKey || e.ctrlKey) && desfeito) { e.preventDefault(); e.stopImmediatePropagation(); desfazerTirar(); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && sel && !document.fullscreenElement && !document.querySelector('.nm-ed')) { e.preventDefault(); e.stopImmediatePropagation(); tirarClip(sel.l, sel.c); }
+}, true);
 // renomear vídeos
 function renomearClip(c, novo) {
   if (!c) return; novo = String(novo == null ? '' : novo).trim();

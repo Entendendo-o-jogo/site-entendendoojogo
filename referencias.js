@@ -1,8 +1,7 @@
 /* Referências externas (/biblioteca/sistemas): tabela de compilados de equipes.
    Qualquer aluno logado envia uma linha (fica pendente); o admin aprova, edita ou recusa.
-   Vídeo opcional: arquivo no bucket 'referencias' (até 50 MB no plano atual do Supabase). */
+   Vídeo opcional: link do Vimeo (como os clipes da Biblioteca), tocado num player dentro da página. */
 (function () {
-  var LIMITE_MB = 50;
   var FASES = ['Modelo de jogo (completo)', 'Organização ofensiva', 'Organização defensiva', 'Transição ofensiva', 'Transição defensiva', 'Bolas paradas'];
   var SISTEMAS = ['4-4-2', '4-3-3', '4-2-3-1', '4-1-4-1', '4-3-1-2', '4-4-1-1', '4-2-2-2', '3-5-2', '3-4-3', '3-4-2-1', '3-2-5', '3-1-6', '2-3-5', '5-4-1', '5-3-2', '5-2-3'];
   var COLS = [
@@ -14,7 +13,8 @@
   function sa(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
   function ok(r) { if (r.error) throw r.error; return r.data; }
 
-  window.EOJRef = { iniciar: function (raiz) {
+  window.EOJRef = { iniciar: function (raiz, opc) {
+    opc = opc || {};
     var B = window.EOJB, sb = B.sb, rows = [], escudos = {}, admin = false, ordem = { k: 'equipe', d: 1 }, filtro = { q: '', sem: '', com: '', fase: '', video: false }, verFila = false;
     var css = '<style>' +
       '.rx{display:flex;flex-direction:column;gap:18px;font-size:15px;color:#111111}' +
@@ -56,10 +56,10 @@
       '@media (max-width:640px){.rx-g{grid-template-columns:1fr}}' +
       '</style>';
     raiz.innerHTML = css + '<div class="rx">' +
-      '<div class="rx-aviso"><span aria-hidden="true" style="font-size:22px">🎬</span><div><b>Esta área reúne compilados de equipes.</b>' +
+      (opc.semAviso ? '' : '<div class="rx-aviso"><span aria-hidden="true" style="font-size:22px">🎬</span><div><b>Esta área reúne compilados de equipes.</b>' +
         'Cada linha é a referência de uma equipe: sistema sem e com bola, fase do jogo e, quando houver, um vídeo compilado. ' +
         'Procura clipes avulsos de uma situação específica? <a href="/biblioteca/acervo">Use o acervo da Biblioteca →</a><br>' +
-        'Alunos também podem enviar referências: cada envio passa pela aprovação da equipe EOJ antes de aparecer na tabela.</div></div>' +
+        'Alunos também podem enviar referências: cada envio passa pela aprovação da equipe EOJ antes de aparecer na tabela.</div></div>') +
       '<div class="rx-bar"><input class="rx-in" data-q type="search" placeholder="Buscar equipe, treinador, sistema, observação…" aria-label="Buscar nas referências">' +
         '<select class="rx-sel" data-f="sem" aria-label="Sistema sem bola"></select><select class="rx-sel" data-f="com" aria-label="Sistema com bola"></select>' +
         '<select class="rx-sel" data-f="fase" aria-label="Fase do jogo"></select>' +
@@ -82,6 +82,7 @@
       var atual = sel.value; sel.innerHTML = '<option value="">' + nome + ': todos</option>' + vals.map(function (v) { return '<option' + (v === atual ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
     }
     function unicos(k, lista) { var m = {}; lista.forEach(function (r) { if (r[k]) m[r[k]] = 1; }); return Object.keys(m).sort(function (a, b) { return a.localeCompare(b, 'pt', { numeric: true }); }); }
+    function temVideo(r) { return !!(r.vimeo_id || r.video_path); }
     function urlVideo(r) { return r.video_path ? sb.storage.from('referencias').getPublicUrl(r.video_path).data.publicUrl : ''; }
     function escudo(eq) { var u = B.escudoDe ? B.escudoDe(escudos, eq) : ''; return u ? '<img src="' + esc(u) + '" alt="" style="' + (B.estiloEscudo ? B.estiloEscudo(eq, 20) : 'width:20px;height:20px;object-fit:contain') + '">' : ''; }
 
@@ -92,18 +93,18 @@
       var q = sa(filtro.q);
       var vis = aprov.filter(function (r) {
         if (filtro.sem && r.sem_bola !== filtro.sem) return false; if (filtro.com && r.com_bola !== filtro.com) return false; if (filtro.fase && r.fase !== filtro.fase) return false;
-        if (filtro.video && !r.video_path) return false;
+        if (filtro.video && !temVideo(r)) return false;
         if (q && sa([r.equipe, r.temporada, r.treinador, r.sem_bola, r.com_bola, r.fase, r.observacao, r.enviado_nome].join(' ')).indexOf(q) < 0) return false;
         return true;
       });
-      vis.sort(function (a, b) { var k = ordem.k === 'video' ? 'video_path' : ordem.k, x = a[k] || '', y = b[k] || ''; if (!x && y) return 1; if (x && !y) return -1; return String(x).localeCompare(String(y), 'pt', { numeric: true }) * ordem.d; });
+      vis.sort(function (a, b) { var k = ordem.k, x = k === 'video' ? (temVideo(a) ? 'a' : '') : (a[k] || ''), y = k === 'video' ? (temVideo(b) ? 'a' : '') : (b[k] || ''); if (!x && y) return 1; if (x && !y) return -1; return String(x).localeCompare(String(y), 'pt', { numeric: true }) * ordem.d; });
       var cols = COLS.concat(admin ? [{ k: '_ac', t: 'Ações', w: 150 }] : []);
       $('[data-th]').innerHTML = cols.map(function (c) { return '<th scope="col" data-ord="' + c.k + '" style="min-width:' + c.w + 'px"' + (c.k === '_ac' ? ' style="cursor:default"' : '') + ' aria-sort="' + (ordem.k === c.k ? (ordem.d > 0 ? 'ascending' : 'descending') : 'none') + '">' + c.t + (ordem.k === c.k ? '<span class="o">' + (ordem.d > 0 ? '▲' : '▼') + '</span>' : '') + '</th>'; }).join('');
       $('[data-tb]').innerHTML = vis.length ? vis.map(function (r) {
         return '<tr data-id="' + r.id + '">' +
           '<td class="eq"><span>' + escudo(r.equipe) + esc(r.equipe) + '</span></td><td>' + esc(r.temporada) + '</td><td>' + esc(r.treinador) + '</td>' +
           '<td class="sis">' + esc(r.sem_bola) + '</td><td class="sis">' + esc(r.com_bola) + '</td><td>' + esc(r.fase) + '</td><td>' + esc(r.observacao) + '</td>' +
-          '<td>' + (r.video_path ? '<button type="button" class="rx-v" data-ver="' + r.id + '">▶ Assistir</button>' : '<span style="color:#999999">—</span>') + '</td>' +
+          '<td>' + (temVideo(r) ? '<button type="button" class="rx-v" data-ver="' + r.id + '">▶ Assistir</button>' : '<span style="color:#999999">—</span>') + '</td>' +
           '<td>' + esc(r.enviado_nome || 'EOJ') + '</td>' +
           (admin ? '<td style="white-space:nowrap"><button type="button" class="rx-b s" data-ed="' + r.id + '">Editar</button> <button type="button" class="rx-b s x" data-del="' + r.id + '">Apagar</button></td>' : '') + '</tr>';
       }).join('') : '<tr><td class="rx-vazio" colspan="' + cols.length + '">' + (aprov.length ? 'Nenhuma referência com esses filtros.' : 'Ainda não há referências publicadas. Envie a primeira!') + '</td></tr>';
@@ -111,7 +112,7 @@
       // envios do próprio aluno (pendentes ou recusados)
       var meus = B.user ? rows.filter(function (r) { return r.enviado_por === B.user.id && r.status !== 'aprovado'; }) : [];
       $('[data-minhas]').innerHTML = meus.length && !admin ? '<div class="rx-box"><h3>Seus envios</h3><div class="rx-fila">' + meus.map(function (r) {
-        return '<div class="rx-fi"><div class="tx"><b>' + esc(r.equipe) + (r.temporada ? ' · ' + esc(r.temporada) : '') + '</b><small>' + esc([r.sem_bola, r.com_bola].filter(Boolean).join(' → ')) + (r.fase ? ' · ' + esc(r.fase) : '') + (r.video_path ? ' · com vídeo' : '') + '</small></div>' +
+        return '<div class="rx-fi"><div class="tx"><b>' + esc(r.equipe) + (r.temporada ? ' · ' + esc(r.temporada) : '') + '</b><small>' + esc([r.sem_bola, r.com_bola].filter(Boolean).join(' → ')) + (r.fase ? ' · ' + esc(r.fase) : '') + (temVideo(r) ? ' · com vídeo' : '') + '</small></div>' +
           (r.status === 'pendente' ? '<span class="rx-tag pend">Aguardando aprovação</span><button type="button" class="rx-b s x" data-del="' + r.id + '">Cancelar envio</button>' : '<span class="rx-tag rec">Não aprovado</span>') + '</div>';
       }).join('') + '</div></div>' : '';
       // fila do admin
@@ -122,7 +123,7 @@
         return '<div class="rx-fi"><div class="tx"><b>' + esc(r.equipe) + (r.temporada ? ' · ' + esc(r.temporada) : '') + (r.treinador ? ' · ' + esc(r.treinador) : '') + '</b>' +
           '<small>' + esc([r.sem_bola, r.com_bola].filter(Boolean).join(' → ')) + (r.fase ? ' · ' + esc(r.fase) : '') + ' · enviado por ' + esc(r.enviado_nome || '—') + ' em ' + new Date(r.criado_em).toLocaleDateString('pt-BR') + '</small>' +
           (r.observacao ? '<small style="color:#333333">' + esc(r.observacao) + '</small>' : '') + '</div>' +
-          (r.video_path ? '<button type="button" class="rx-v" data-ver="' + r.id + '">▶ Ver vídeo</button>' : '') +
+          (temVideo(r) ? '<button type="button" class="rx-v" data-ver="' + r.id + '">▶ Ver vídeo</button>' : '') +
           '<button type="button" class="rx-b s p" data-aprovar="' + r.id + '">Aprovar</button><button type="button" class="rx-b s" data-ed="' + r.id + '">Editar</button>' +
           '<button type="button" class="rx-b s" data-recusar="' + r.id + '">Recusar</button><button type="button" class="rx-b s x" data-del="' + r.id + '">Apagar</button></div>';
       }).join('') + '</div>' : '<p class="rx-dica" style="margin:0">Nenhum envio esperando aprovação.</p>') + '</div>';
@@ -139,7 +140,8 @@
     }
     function verVideo(r) {
       modal('<div style="display:flex;align-items:center;gap:12px"><b style="font-size:17px;flex:1">' + esc(r.equipe) + (r.temporada ? ' · ' + esc(r.temporada) : '') + (r.sem_bola ? ' · ' + esc(r.sem_bola) : '') + '</b><button type="button" class="rx-b s" data-fechar>✕ Fechar</button></div>' +
-        '<video controls autoplay playsinline preload="metadata" src="' + esc(urlVideo(r)) + '" style="width:100%;max-height:75vh;background:#000000;border-radius:10px"></video>', 'vid');
+        (r.vimeo_id ? '<div style="position:relative;aspect-ratio:16/9;background:#000000;border-radius:10px;overflow:hidden"><iframe src="' + esc(B.player ? B.player(r) + '&autoplay=1' : 'https://player.vimeo.com/video/' + r.vimeo_id + '?autoplay=1' + (r.vimeo_hash ? '&h=' + r.vimeo_hash : '')) + '" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Vídeo da referência" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>'
+          : '<video controls autoplay playsinline preload="metadata" src="' + esc(urlVideo(r)) + '" style="width:100%;max-height:75vh;background:#000000;border-radius:10px"></video>'), 'vid');
       if (B.uso) B.uso('referencia_video', r.id);
     }
     function form(r) {
@@ -148,7 +150,7 @@
       var dl = function (id, vals) { return '<datalist id="' + id + '">' + vals.map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>'; };
       var nomesEq = Object.keys(escudos || {});
       var m = modal('<h3>' + (novo ? 'Enviar referência' : 'Editar referência') + '</h3>' +
-        (novo && !admin ? '<p class="rx-dica" style="margin:0">Seu envio passa pela aprovação da equipe EOJ antes de aparecer na tabela. Só envie vídeos que você tem direito de compartilhar.</p>' : '') +
+        (novo && !admin ? '<p class="rx-dica" style="margin:0">Seu envio passa pela aprovação da equipe EOJ antes de aparecer na tabela. Só envie links de vídeos que você tem direito de compartilhar.</p>' : '') +
         '<div class="rx-g">' +
         '<label class="rx-f">Equipe *<input name="equipe" list="rx-eqs" required maxlength="80" value="' + esc(r.equipe) + '"></label>' + dl('rx-eqs', nomesEq) +
         '<label class="rx-f">Temporada<input name="temporada" maxlength="20" placeholder="Ex.: 2024/25" value="' + esc(r.temporada) + '"></label>' +
@@ -157,49 +159,29 @@
         '<label class="rx-f">Sistema sem bola<input name="sem_bola" list="rx-sis" maxlength="12" placeholder="Ex.: 4-4-2" value="' + esc(r.sem_bola) + '"></label>' +
         '<label class="rx-f">Sistema com bola<input name="com_bola" list="rx-sis" maxlength="12" placeholder="Ex.: 3-2-5" value="' + esc(r.com_bola) + '"></label>' + dl('rx-sis', SISTEMAS) +
         '<label class="rx-f l2">Observação<textarea name="observacao" maxlength="600" placeholder="O que observar nesta referência (comportamentos, princípios, jogadores-chave…)">' + esc(r.observacao) + '</textarea></label>' +
-        '<label class="rx-f l2">Vídeo (opcional)<input name="video" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm">' +
-          '<span class="rx-dica">MP4, MOV ou WEBM de até ' + LIMITE_MB + ' MB.' + (r.video_path ? ' Já tem vídeo: ' + esc(r.video_nome || 'arquivo') + '. Escolha outro para trocar.' : '') + '</span>' +
-          (r.video_path && admin ? '<label class="rx-ck" style="font-weight:400"><input type="checkbox" name="tirar"> Tirar o vídeo atual</label>' : '') + '</label>' +
+        '<label class="rx-f l2">Link do vídeo no Vimeo (opcional)<input name="vimeo" type="url" inputmode="url" placeholder="https://vimeo.com/123456789" value="' + esc(r.vimeo_id ? 'https://vimeo.com/' + r.vimeo_id + (r.vimeo_hash ? '/' + r.vimeo_hash : '') : '') + '">' +
+          '<span class="rx-dica">Cole o link do compilado no Vimeo (pode ser não listado). Ele toca dentro da página, como os clipes da Biblioteca. Deixe vazio se não houver vídeo.</span></label>' +
         (admin ? '<label class="rx-f">Situação<select name="status"><option value="aprovado"' + (r.status !== 'pendente' && r.status !== 'recusado' ? ' selected' : '') + '>Publicada</option><option value="pendente"' + (r.status === 'pendente' ? ' selected' : '') + '>Aguardando aprovação</option><option value="recusado"' + (r.status === 'recusado' ? ' selected' : '') + '>Recusada</option></select></label>' : '') +
-        '</div><div class="rx-prog" hidden><i></i></div><div class="rx-msg" data-msg></div>' +
+        '</div><div class="rx-msg" data-msg></div>' +
         '<div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" class="rx-b" data-fechar>Cancelar</button><button type="button" class="rx-b d" data-salvar>' + (novo && !admin ? 'Enviar para aprovação' : 'Salvar') + '</button></div>');
       var el = m.el, msg = el.querySelector('[data-msg]');
       el.querySelector('[data-salvar]').onclick = function () {
         var g = function (n) { var x = el.querySelector('[name="' + n + '"]'); return x ? String(x.value || '').trim() : ''; };
         var dados = { equipe: g('equipe'), temporada: g('temporada') || null, treinador: g('treinador') || null, fase: g('fase') || null, sem_bola: g('sem_bola') || null, com_bola: g('com_bola') || null, observacao: g('observacao') || null };
         if (!dados.equipe) { msg.textContent = 'Informe a equipe.'; return; }
-        var arq = el.querySelector('[name="video"]').files[0], tirar = el.querySelector('[name="tirar"]') && el.querySelector('[name="tirar"]').checked;
-        if (arq && arq.size > LIMITE_MB * 1048576) { msg.textContent = 'O vídeo tem ' + Math.round(arq.size / 1048576) + ' MB. O limite é ' + LIMITE_MB + ' MB: comprima o arquivo e tente de novo.'; return; }
+        var lk = g('vimeo'), vm = lk ? (B.lerVimeo ? B.lerVimeo(lk) : null) : null;
+        if (lk && !vm) { msg.textContent = 'Não reconheci esse link do Vimeo. Use o endereço do vídeo, como https://vimeo.com/123456789.'; return; }
+        dados.vimeo_id = vm ? vm.id : null; dados.vimeo_hash = vm && vm.hash ? vm.hash : null;
+        if (vm && r.video_path) { dados.video_path = null; dados.video_nome = null; dados.video_kb = null; }
         if (admin) dados.status = g('status') || 'aprovado'; else if (novo) dados.status = 'pendente';
         if (novo) { dados.enviado_por = B.user.id; dados.enviado_nome = (String(B.nome() || '').split(/[\s@]/)[0] || null); }
         if (admin && dados.status !== (r.status || '')) dados.revisado_em = new Date().toISOString();
         var bt = this; bt.disabled = true; msg.textContent = '';
-        var antigo = r.video_path, sobe = arq ? enviarArquivo(arq, el.querySelector('.rx-prog')) : Promise.resolve(null);
-        sobe.then(function (cam) {
-          if (cam) { dados.video_path = cam; dados.video_nome = arq.name.slice(0, 120); dados.video_kb = Math.round(arq.size / 1024); }
-          else if (tirar) { dados.video_path = null; dados.video_nome = null; dados.video_kb = null; }
-          var q = novo ? sb.from('referencias_externas').insert(dados) : sb.from('referencias_externas').update(dados).eq('id', r.id);
-          return q.then(ok).then(function () { if (antigo && (cam || tirar)) sb.storage.from('referencias').remove([antigo]).then(function () {}, function () {}); });
-        }).then(function () { m.fechar(); if (novo && !admin) aviso('Referência enviada! Ela aparece na tabela assim que for aprovada.'); return carregar(); })
+        var antigo = r.video_path;
+        var q = novo ? sb.from('referencias_externas').insert(dados) : sb.from('referencias_externas').update(dados).eq('id', r.id);
+        q.then(ok).then(function () { if (antigo && dados.video_path === null) sb.storage.from('referencias').remove([antigo]).then(function () {}, function () {}); }).then(function () { m.fechar(); if (novo && !admin) aviso('Referência enviada! Ela aparece na tabela assim que for aprovada.'); return carregar(); })
           .catch(function (e) { bt.disabled = false; msg.textContent = 'Não deu certo: ' + ((e && (e.message || e.error)) || 'tente de novo.'); });
       };
-    }
-    function enviarArquivo(arq, barra) {
-      var ext = (String(arq.name).match(/\.(mp4|mov|m4v|webm)$/i) || ['', 'mp4'])[1].toLowerCase();
-      var cam = B.user.id + '/' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7) + '.' + ext;
-      var tipo = arq.type || (ext === 'mov' ? 'video/quicktime' : ext === 'webm' ? 'video/webm' : 'video/mp4');
-      barra.hidden = false; var i = barra.querySelector('i');
-      return sb.auth.getSession().then(function (s) {
-        var tok = s.data && s.data.session && s.data.session.access_token, base = sb.supabaseUrl || sb.storageUrl, chave = sb.supabaseKey;
-        if (!tok || !base || !chave) return sb.storage.from('referencias').upload(cam, arq, { contentType: tipo }).then(ok).then(function () { i.style.width = '100%'; return cam; });
-        return new Promise(function (res, rej) { // XHR para mostrar o progresso do envio
-          var x = new XMLHttpRequest(); x.open('POST', String(base).replace(/\/$/, '').replace(/\/storage\/v1$/, '') + '/storage/v1/object/referencias/' + cam);
-          x.setRequestHeader('Authorization', 'Bearer ' + tok); x.setRequestHeader('apikey', chave); x.setRequestHeader('Content-Type', tipo); x.setRequestHeader('x-upsert', 'false');
-          x.upload.onprogress = function (e) { if (e.lengthComputable) i.style.width = Math.round(e.loaded / e.total * 100) + '%'; };
-          x.onload = function () { if (x.status >= 200 && x.status < 300) res(cam); else { var t = ''; try { t = JSON.parse(x.responseText).message; } catch (e) {} rej({ message: t || ('erro ' + x.status + ' no envio do vídeo') }); } };
-          x.onerror = function () { rej({ message: 'a conexão caiu durante o envio do vídeo' }); }; x.send(arq);
-        });
-      });
     }
     function aviso(t) { var d = document.createElement('div'); d.setAttribute('role', 'status'); d.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:1001;background:#111111;color:#FFFFFF;padding:14px 20px;border-radius:10px;font-size:15px;max-width:90vw'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 4500); }
     function mudarStatus(r, st) { return sb.from('referencias_externas').update({ status: st, revisado_em: new Date().toISOString() }).eq('id', r.id).then(ok).then(carregar); }
@@ -225,5 +207,11 @@
     B.ready.then(function () { admin = B.isAdmin(); var p = new URLSearchParams(location.search); if (p.get('q')) { filtro.q = p.get('q'); $('[data-q]').value = filtro.q; } if (admin && p.get('fila')) verFila = true; return carregar(); })
       .catch(function () { $('[data-tb]').innerHTML = '<tr><td class="rx-vazio" colspan="10">Não foi possível carregar as referências. Recarregue a página.</td></tr>'; });
     if (B.uso) B.uso('acesso_referencias');
+    // usado pelo painel de sistemas: filtra a tabela pelo sistema escolhido
+    window.EOJRef.filtrarSistema = function (nome, modo) {
+      filtro.sem = modo === 'com' ? '' : (nome || ''); filtro.com = modo === 'com' ? (nome || '') : '';
+      var a = $('[data-f="sem"]'), b2 = $('[data-f="com"]'); desenhar(); a.value = filtro.sem; b2.value = filtro.com; desenhar();
+    };
+    window.EOJRef.recarregar = carregar;
   } };
 })();

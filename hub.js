@@ -216,6 +216,46 @@
   // ---------- Materiais extras ----------
   H.TIPOS = { pdf: 'PDF da aula', video: 'Vídeo de apoio', relatorio_coletivo: 'Relatório coletivo', relatorio_individual: 'Relatório individual', artigo: 'Artigo científico', outro: 'Material' };
   H.clipesAula = function (aula) { return sb.rpc('clipes_da_aula', { a: aula }).then(ok); }; // playlist da Biblioteca ligada à aula
+  H.addClipeAula = function (aula, clipe, ordem) { return sb.from('aula_clipes').insert({ aula_id: aula, clipe_id: clipe, ordem: ordem || 0 }).then(ok); };
+  H.tirarClipeAula = function (aula, clipe) { return sb.from('aula_clipes').delete().eq('aula_id', aula).eq('clipe_id', clipe).then(ok); };
+  // Admin: janela para buscar clipes da Biblioteca pelo nome e adicionar à aula
+  H.escolherClipes = function (aula, jaIds, aoMudar) {
+    var ja = {}; (jaIds || []).forEach(function (x) { ja[x] = 1; }); var mudou = false, todos = [];
+    var sa = function (t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+    var fundo = document.createElement('div');
+    fundo.setAttribute('role', 'dialog'); fundo.setAttribute('aria-modal', 'true'); fundo.setAttribute('aria-label', 'Adicionar vídeos da Biblioteca EOJ');
+    fundo.style.cssText = 'position:fixed;inset:0;background:rgba(17,17,17,0.7);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px';
+    fundo.innerHTML = '<div style="background:#FFFFFF;border-radius:16px;width:min(760px,100%);max-height:88vh;display:flex;flex-direction:column;overflow:hidden">' +
+      '<div style="padding:20px 22px 14px;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid #EAEAEA"><div style="display:flex;align-items:center;gap:12px"><strong style="font-size:19px;flex:1">Adicionar vídeos da Biblioteca EOJ</strong>' +
+      '<button type="button" data-fim style="font:inherit;font-size:14px;font-weight:700;background:#111111;color:#FFFFFF;border:0;border-radius:8px;padding:9px 16px;cursor:pointer">Concluir</button></div>' +
+      '<input type="search" data-busca placeholder="Filtrar pelo nome do clipe, equipe ou jogador…" aria-label="Filtrar clipes" style="font:inherit;font-size:15px;padding:11px 13px;border:1.5px solid #CCCCCC;border-radius:8px">' +
+      '<span data-info style="font-size:13px;color:#555555">Carregando clipes…</span></div><div data-lista style="overflow:auto;padding:8px 14px 16px"></div></div>';
+    fundo.style.fontFamily = getComputedStyle(document.body).fontFamily;
+    document.body.appendChild(fundo);
+    var lista = fundo.querySelector('[data-lista]'), busca = fundo.querySelector('[data-busca]'), info = fundo.querySelector('[data-info]');
+    function fechar() { fundo.remove(); document.removeEventListener('keydown', tecla); if (mudou && aoMudar) aoMudar(); }
+    function tecla(e) { if (e.key === 'Escape') fechar(); }
+    document.addEventListener('keydown', tecla);
+    fundo.addEventListener('click', function (e) { if (e.target === fundo || e.target.closest('[data-fim]')) return fechar(); var b = e.target.closest('[data-add]'); if (!b) return;
+      var id = +b.getAttribute('data-add'); b.disabled = true;
+      var passo = ja[id] ? H.tirarClipeAula(aula, id) : H.addClipeAula(aula, id, Object.keys(ja).length + 1);
+      passo.then(function () { if (ja[id]) delete ja[id]; else ja[id] = 1; mudou = true; desenhar(); }).catch(function (er) { b.disabled = false; alert('Não deu certo: ' + ((er && er.message) || er)); });
+    });
+    function desenhar() {
+      var q = sa(busca.value).trim(), r = todos.filter(function (c) { return !q || sa([c.titulo, c.equipe, c.jogador, c.treinador, c.competicao].join(' ')).indexOf(q) >= 0; });
+      var n = r.length; r = r.slice(0, 80);
+      info.textContent = (q ? n + ' clipe' + (n === 1 ? '' : 's') + ' encontrado' + (n === 1 ? '' : 's') : todos.length + ' clipes na Biblioteca') + (n > 80 ? ' · mostrando 80, refine a busca' : '') + ' · ' + Object.keys(ja).length + ' nesta aula';
+      lista.innerHTML = r.length ? r.map(function (c) { var on = !!ja[c.id];
+        return '<div style="display:flex;gap:12px;align-items:center;padding:8px;border-bottom:1px solid #F0F0F0">' +
+          '<span style="flex:0 0 auto;width:96px;aspect-ratio:16/10;border-radius:6px;background:#1C1C1C ' + (c.thumb ? 'url(' + esc(c.thumb) + ') center/cover' : '') + '"></span>' +
+          '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600;line-height:1.35">' + esc(c.titulo) + '</span><span style="font-size:12px;color:#555555">' + esc([c.equipe, c.competicao, c.temporada, c.duracao].filter(Boolean).join(' · ')) + '</span></span>' +
+          '<button type="button" data-add="' + c.id + '" aria-pressed="' + on + '" style="flex:0 0 auto;font:inherit;font-size:13px;font-weight:700;border-radius:8px;padding:8px 12px;cursor:pointer;border:1.5px solid ' + (on ? '#111111;background:#111111;color:#FFFFFF' : '#A1C4E6;background:#A1C4E6;color:#111111') + '">' + (on ? '✓ Na aula' : '+ Adicionar') + '</button></div>'; }).join('')
+        : '<p style="margin:16px 4px;color:#555555;font-size:14px">Nenhum clipe com esse nome.</p>';
+    }
+    busca.addEventListener('input', desenhar);
+    (B.clipes ? B.clipes() : Promise.resolve([])).then(function (l) { todos = (l || []).filter(function (c) { return c.vimeo_id; }); desenhar(); setTimeout(function () { busca.focus(); }, 50); })
+      .catch(function () { info.textContent = 'Não foi possível carregar os clipes da Biblioteca.'; });
+  };
   H.materiais = function (aula) { return sb.from('materiais').select('*').eq('aula_id', aula).order('ordem').order('id').then(ok); };
   H.abrirMaterial = function (m) {
     H.ev('hub_material', { aula_id: m.aula_id, tipo: m.tipo });

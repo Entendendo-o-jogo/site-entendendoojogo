@@ -79,8 +79,9 @@
         B.equipes ? B.equipes().catch(function () { return {}; }) : Promise.resolve({})
       ]).then(function (r) { rows = r[0] || []; escudos = r[1] || {}; desenhar(); });
     }
-    function opcoes(sel, nome, vals) {
-      var atual = sel.value; sel.innerHTML = '<option value="">' + nome + ': todos</option>' + vals.map(function (v) { return '<option' + (v === atual ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
+    function opcoes(sel, nome, vals, cur) {
+      if (cur && vals.indexOf(cur) < 0) vals = vals.concat([cur]);
+      var atual = cur != null ? cur : sel.value; sel.innerHTML = '<option value="">' + nome + ': todos</option>' + vals.map(function (v) { return '<option' + (v === atual ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
     }
     function unicos(k, lista) { var m = {}; lista.forEach(function (r) { if (r[k]) m[r[k]] = 1; }); return Object.keys(m).sort(function (a, b) { return a.localeCompare(b, 'pt', { numeric: true }); }); }
     function temVideo(r) { return !!(r.vimeo_id || r.video_path); }
@@ -89,8 +90,8 @@
 
     function desenhar() {
       var aprov = rows.filter(function (r) { return r.status === 'aprovado'; });
-      opcoes($('[data-f="sem"]'), 'Sem bola', unicos('sem_bola', aprov)); opcoes($('[data-f="com"]'), 'Com bola', unicos('com_bola', aprov));
-      opcoes($('[data-f="fase"]'), 'Fase', unicos('fase', aprov));
+      opcoes($('[data-f="sem"]'), 'Sem bola', unicos('sem_bola', aprov), filtro.sem); opcoes($('[data-f="com"]'), 'Com bola', unicos('com_bola', aprov), filtro.com);
+      opcoes($('[data-f="fase"]'), 'Fase', unicos('fase', aprov), filtro.fase);
       var q = sa(filtro.q);
       var vis = aprov.filter(function (r) {
         if (filtro.sem && r.sem_bola !== filtro.sem) return false; if (filtro.com && r.com_bola !== filtro.com) return false; if (filtro.fase && r.fase !== filtro.fase) return false;
@@ -132,7 +133,7 @@
     function achar(id) { return rows.filter(function (r) { return r.id === +id; })[0]; }
 
     function modal(html, cls) {
-      var m = document.createElement('div'); m.className = 'rx-mod'; m.innerHTML = '<div class="rx-mc ' + (cls || '') + '" role="dialog" aria-modal="true">' + html + '</div>';
+      var m = document.createElement('div'); m.className = 'rx-mod'; m.style.fontFamily = getComputedStyle(raiz).fontFamily; m.innerHTML = '<div class="rx-mc ' + (cls || '') + '" role="dialog" aria-modal="true">' + html + '</div>';
       document.body.appendChild(m);
       function fechar() { var v = m.querySelector('video'); if (v) v.pause(); m.remove(); document.removeEventListener('keydown', tecla); }
       function tecla(e) { if (e.key === 'Escape') fechar(); }
@@ -211,7 +212,7 @@
     // usado pelo painel de sistemas: filtra a tabela pelo sistema escolhido
     window.EOJRef.filtrarSistema = function (nome, modo) {
       filtro.sem = modo === 'com' ? '' : (nome || ''); filtro.com = modo === 'com' ? (nome || '') : '';
-      var a = $('[data-f="sem"]'), b2 = $('[data-f="com"]'); desenhar(); a.value = filtro.sem; b2.value = filtro.com; desenhar();
+      desenhar();
     };
     window.EOJRef.recarregar = carregar;
   } };

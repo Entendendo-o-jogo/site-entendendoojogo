@@ -15,6 +15,7 @@
 
   window.EOJRef = { iniciar: function (raiz, opc) {
     opc = opc || {};
+    raiz.setAttribute('data-pronto', '1'); // o runtime reaproveita este bloco quando a página re-renderiza
     var B = window.EOJB, sb = B.sb, rows = [], escudos = {}, admin = false, ordem = { k: 'equipe', d: 1 }, filtro = { q: '', sem: '', com: '', fase: '', video: false }, verFila = false;
     var css = '<style>' +
       '.rx{display:flex;flex-direction:column;gap:18px;font-size:15px;color:#111111}' +

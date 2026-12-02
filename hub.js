@@ -230,7 +230,7 @@
       '<button type="button" data-fim style="font:inherit;font-size:14px;font-weight:700;background:#111111;color:#FFFFFF;border:0;border-radius:8px;padding:9px 16px;cursor:pointer">Concluir</button></div>' +
       '<input type="search" data-busca placeholder="Filtrar pelo nome do clipe, equipe ou jogador…" aria-label="Filtrar clipes" style="font:inherit;font-size:15px;padding:11px 13px;border:1.5px solid #CCCCCC;border-radius:8px">' +
       '<span data-info style="font-size:13px;color:#555555">Carregando clipes…</span></div><div data-lista style="overflow:auto;padding:8px 14px 16px"></div></div>';
-    fundo.style.fontFamily = getComputedStyle(document.body).fontFamily;
+    fundo.style.fontFamily = getComputedStyle(document.querySelector('main h1, main, h1') || document.body).fontFamily;
     document.body.appendChild(fundo);
     var lista = fundo.querySelector('[data-lista]'), busca = fundo.querySelector('[data-busca]'), info = fundo.querySelector('[data-info]');
     function fechar() { fundo.remove(); document.removeEventListener('keydown', tecla); if (mudou && aoMudar) aoMudar(); }

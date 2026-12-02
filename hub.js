@@ -215,6 +215,7 @@
 
   // ---------- Materiais extras ----------
   H.TIPOS = { pdf: 'PDF da aula', video: 'Vídeo de apoio', relatorio_coletivo: 'Relatório coletivo', relatorio_individual: 'Relatório individual', artigo: 'Artigo científico', outro: 'Material' };
+  H.clipesAula = function (aula) { return sb.rpc('clipes_da_aula', { a: aula }).then(ok); }; // playlist da Biblioteca ligada à aula
   H.materiais = function (aula) { return sb.from('materiais').select('*').eq('aula_id', aula).order('ordem').order('id').then(ok); };
   H.abrirMaterial = function (m) {
     H.ev('hub_material', { aula_id: m.aula_id, tipo: m.tipo });

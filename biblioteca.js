@@ -342,7 +342,7 @@
   // ---------- Playlists ----------
   B.playlists = function () {
     if (!B.user) return Promise.resolve([]);
-    return sb.from('playlists').select('id, nome, criado_em, codigo, playlist_clipes(clipe, ordem)').order('criado_em', { ascending: true }).then(ok);
+    return sb.from('playlists').select('id, nome, criado_em, codigo, aula_id, playlist_clipes(clipe, ordem)').order('criado_em', { ascending: true }).then(ok);
   };
   B.novaPlaylist = function (nome) { return sb.from('playlists').insert({ nome: nome }).select().single().then(ok).then(function (d) { B.ev('bib_playlist_criar'); return d; }); };
   B.renomearPlaylist = function (id, nome) { return sb.from('playlists').update({ nome: nome }).eq('id', id).then(ok); };
@@ -360,6 +360,14 @@
     return sb.from('playlists').update({ codigo: cod }).eq('id', id).then(ok).then(function () { B.ev(on ? 'bib_playlist_compartilhar' : 'bib_playlist_privar'); return cod; });
   };
   B.linkPlaylist = function (cod) { return location.origin + B.u('/biblioteca/playlist') + '?c=' + encodeURIComponent(cod); };
+  // Aulas do EOJHub para ligar uma playlist ("Vídeos desta aula"): só o admin usa
+  B.aulasHub = function () {
+    return sb.from('aulas').select('id, titulo, ordem, modulos(titulo, ordem, curso_id, cursos(titulo))').limit(5000).then(ok).then(function (rows) {
+      return rows.map(function (a) { var m = a.modulos || {}, c = m.cursos || {}; return { id: a.id, nome: (c.titulo || 'Curso') + ' · ' + (m.titulo && m.titulo !== c.titulo ? m.titulo + ' · ' : '') + a.titulo, k: [c.titulo || '', m.ordem || 0, a.ordem || 0] }; })
+        .sort(function (x, y) { return x.k[0].localeCompare(y.k[0], 'pt') || x.k[1] - y.k[1] || x.k[2] - y.k[2]; });
+    });
+  };
+  B.ligarPlaylistAula = function (pl, aula) { return sb.rpc('ligar_playlist_aula', { p: pl, a: aula || null }).then(ok); };
   B.playlistPublica = function (cod) { return sb.rpc('playlist_compartilhada', { cod: cod }).then(ok); };
   B.copiarTexto = function (t) { return navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject(new Error('clip')); };
   B.remover = function (playlist, clipe) { return sb.from('playlist_clipes').delete().eq('playlist', playlist).eq('clipe', clipe).then(ok); };

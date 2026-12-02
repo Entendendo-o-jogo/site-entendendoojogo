@@ -119,6 +119,12 @@ main{padding:14px 20px 28px;display:flex;flex-direction:column;gap:14px}
 #palco video.v{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000000;opacity:0}
 #palco video.v.ativo{opacity:1}
 #tela{position:absolute;inset:0;width:100%;height:100%;z-index:2;touch-action:none}
+.zoomui{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:12px;background:rgba(17,17,17,.88);border:1px solid #333333;border-radius:99px;padding:6px 6px 6px 16px;font-size:13px;color:#CCCCCC;white-space:nowrap}
+.zoomui[hidden]{display:none}
+.zoomui b{color:#FFD400;font-size:14px;margin-right:4px}
+.zoomui button{font:inherit;font-size:13px;font-weight:800;background:#FFD400;color:#111111;border:0;border-radius:99px;padding:7px 14px;cursor:pointer}
+#palco.desenhar.zoomado.zlupa #tela{cursor:grab}
+#palco.zpan #tela{cursor:grabbing!important}
 #palco.desenhar #tela{cursor:crosshair}
 #palco:not(.desenhar) #tela{pointer-events:none}
 .ferr{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;align-items:center;gap:2px;max-height:calc(100% - 24px);overflow-y:auto;overflow-x:hidden;scrollbar-width:none;background:rgba(17,17,17,.85);border:1px solid #333333;border-radius:12px;padding:5px;z-index:3}
@@ -257,7 +263,7 @@ aside .ck input{width:18px;height:18px}
 <video class="v ativo" id="vA" playsinline preload="auto"></video>
 <video class="v" id="vB" playsinline preload="auto"></video>
 <div class="clique" id="clique"></div>
-<canvas id="tela"></canvas>
+<canvas id="tela"></canvas><div class="zoomui" id="zoomUi" hidden><span><b id="zoomVal">2×</b> arraste para mover · roda ajusta</span><button type="button" id="zoomSai" title="Voltar ao tamanho normal (Esc)">⟲ Voltar</button></div>
 <button class="tc" id="bTela" aria-label="Tela cheia" title="Tela cheia (F)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" id="icTela"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 <div class="trava" id="trava" hidden><b>O Chrome pediu para liberar os vídeos desta aula</b><span>Por segurança, depois de recarregar a página o Chrome precisa da sua autorização para ler os arquivos do HD. Clique abaixo e, na janela do Chrome, escolha <strong>“Permitir em todas as visitas”</strong> para não precisar fazer isso de novo.</span><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center"><button class="bt p" id="bTrava">Liberar os vídeos</button><button class="bt" id="bTravaPasta">Liberar tudo pela pasta dos vídeos</button></div><span style="font-size:12px">Se o Chrome pedir um vídeo de cada vez, use “Liberar tudo pela pasta” e escolha a pasta (ou o HD) onde estão os vídeos.</span></div>
 <div class="vaz" id="vaz"><b>Adicione vídeos para começar</b><span>Use "Adicionar vídeos do HD" ou arraste arquivos do Finder para uma linha.</span></div>
@@ -577,6 +583,7 @@ function atualizarBarra() {
   $('barra').setAttribute('aria-valuenow', Math.round(v.currentTime)); $('barra').setAttribute('aria-valuemax', Math.round(d));
 }
 function atualizarHud() {
+  try { var zc = clipDe(toc); if (zc !== ZM.clip) { ZM.clip = zc; if (ZM.s > 1) zoomSair(); } } catch (e) {}
   if (typeof desenharFsVel === 'function') try { desenharFsVel(); } catch (e) {}
   var c = clipDe(toc), h = $('hud');
   if (!c) { h.hidden = true; desenharFstl(); atualizarPlay(); return; }
@@ -690,7 +697,7 @@ var IC = {
   spot: SVG('<path d="M9 3h6l3 11H6z" fill="currentColor" stroke="none" opacity=".35"/><ellipse cx="12" cy="17" rx="7" ry="3"/>'),
   lupa: SVG('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M8 10.5h5M10.5 8v5"/>'),
   desfazer: '↶', limpar: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>' };
-var NOMES = { cursor: 'Sem caneta', caneta: 'Caneta', seta: 'Seta', setaT: 'Seta tracejada', circulo: 'Círculo', circuloT: 'Círculo tracejado', spot: 'Spotlight (destaca uma área e escurece o resto)', lupa: 'Lupa (zoom numa área do vídeo)', desfazer: 'Desfazer último traço', limpar: 'Limpar desenhos' };
+var NOMES = { cursor: 'Sem caneta', caneta: 'Caneta', seta: 'Seta', setaT: 'Seta tracejada', circulo: 'Círculo', circuloT: 'Círculo tracejado', spot: 'Spotlight (destaca uma área e escurece o resto)', lupa: 'Zoom por área (arraste um retângulo sobre o lance; Esc ou Voltar sai)', desfazer: 'Desfazer último traço', limpar: 'Limpar desenhos' };
 // grupos: o botão mostra a variante escolhida; clicar e segurar (ou o +) abre as outras
 var GRUPOS = { seta: ['seta', 'setaT'], circulo: ['circulo', 'circuloT'] }, VAR = { seta: 'seta', circulo: 'circulo' };
 var BARRA = ['cursor', 'caneta', 'seta', 'circulo', 'spot', 'lupa', 'desfazer', 'limpar'];
@@ -714,7 +721,7 @@ function segurar(btn, curto, longo) {
   btn.addEventListener('contextmenu', function (e) { e.preventDefault(); clearTimeout(t); longo(); });
   btn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); longo(); } });
 }
-function usarFer(f) { FER = f; $('palco').classList.toggle('desenhar', FER !== 'cursor'); desenharFerr(); }
+function usarFer(f) { FER = f; $('palco').classList.toggle('desenhar', FER !== 'cursor'); $('palco').classList.toggle('zlupa', FER === 'lupa'); desenharFerr(); }
 var FERR_FECHADA = false; try { FERR_FECHADA = localStorage.getItem('eoj-aula-ferr') === '0'; } catch (e) {}
 function alternarFerr(abrir) {
   FERR_FECHADA = !abrir; try { localStorage.setItem('eoj-aula-ferr', abrir ? '1' : '0'); } catch (e) {}
@@ -743,7 +750,7 @@ function desenharFerr() {
       segurar(x, function (e) { if (e.target.closest('em')) return abrir(); usarFer(VAR[k]); }, abrir);
     } else x.onclick = function (e) { e.stopPropagation(); usarFer(k); };
     b.appendChild(x);
-    if (k === 'lupa' && (FER === 'lupa' || tracos.some(function (t) { return t.tipo === 'lupa'; }))) {
+    if (false) {
       var z = document.createElement('div'); z.className = 'zoomc'; z.innerHTML = '<button type="button" aria-label="Menos zoom">−</button><b>' + String(ZOOM).replace('.', ',') + '×</b><button type="button" aria-label="Mais zoom">+</button>';
       var bs = z.querySelectorAll('button'); bs[0].onclick = function (e) { e.stopPropagation(); mudarZoom(-0.5); }; bs[1].onclick = function (e) { e.stopPropagation(); mudarZoom(0.5); }; b.appendChild(z);
     }
@@ -756,10 +763,10 @@ function desenharFerr() {
 }
 document.addEventListener('pointerdown', function (e) { if (!e.target.closest || !e.target.closest('.ferr,.ferr-pop')) fecharMenus(); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fecharMenus(); });
-function ajustarTela() { var r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); redesenhar(); }
-function pt(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; }
+function ajustarTela() { var d = window.devicePixelRatio || 1; cv.width = Math.round(cv.offsetWidth * d); cv.height = Math.round(cv.offsetHeight * d); redesenhar(); if (typeof zoomAplicar === 'function') zoomAplicar(false); }
+function pt(e) { var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; if (ZM && ZM.s > 1 && FER !== 'lupa') { x = (x * r.width - ZM.tx) / ZM.s / r.width; y = (y * r.height - ZM.ty) / ZM.s / r.height; } return { x: x, y: y }; }
 function traco(t) {
-  var W = cv.width, H = cv.height, lw = Math.max(3, W / 300);
+  var W = cv.width, H = cv.height, lw = Math.max(3, W / 300) / (ZM && ZM.s > 1 && t.tipo !== 'zarea' ? ZM.s : 1);
   cx.strokeStyle = t.cor; cx.fillStyle = t.cor; cx.lineWidth = lw; cx.lineCap = 'round'; cx.lineJoin = 'round';
   var p = t.pts; if (!p.length) return;
   if (t.tipo === 'caneta') { cx.beginPath(); cx.moveTo(p[0].x * W, p[0].y * H); p.forEach(function (q) { cx.lineTo(q.x * W, q.y * H); }); cx.stroke(); }
@@ -775,19 +782,60 @@ function traco(t) {
     cx.beginPath(); cx.moveTo(e3.x - e3.rx * 0.35, Math.max(0, e3.y - e3.ry - H * 0.35)); cx.lineTo(e3.x + e3.rx * 0.35, Math.max(0, e3.y - e3.ry - H * 0.35)); cx.lineTo(e3.x + e3.rx, e3.y); cx.lineTo(e3.x - e3.rx, e3.y); cx.closePath(); cx.fillStyle = g; cx.fill(); cx.restore();
     cx.beginPath(); cx.ellipse(e3.x, e3.y, e3.rx, e3.ry, 0, 0, Math.PI * 2); cx.lineWidth = lw * 0.9; cx.strokeStyle = t.cor; cx.stroke(); }
   else if (t.tipo === 'lupa') { lupa(t, W, H, lw); }
+  else if (t.tipo === 'zarea' && t.pts.length > 1) { var za = t.pts[0], zb = t.pts[t.pts.length - 1], zx = Math.min(za.x, zb.x) * W, zy = Math.min(za.y, zb.y) * H, zw = Math.abs(zb.x - za.x) * W, zh = Math.abs(zb.y - za.y) * H; cx.save(); cx.fillStyle = 'rgba(0,0,0,0.45)'; cx.beginPath(); cx.rect(0, 0, W, H); cx.rect(zx, zy, zw, zh); cx.fill('evenodd'); cx.setLineDash([lw * 3, lw * 2]); cx.lineWidth = lw; cx.strokeStyle = '#FFD400'; cx.strokeRect(zx, zy, zw, zh); cx.restore(); }
 }
 function elipse(t, W, H) { var a = t.pts[0], b = t.pts[t.pts.length - 1], x0 = Math.min(a.x, b.x) * W, y0 = Math.min(a.y, b.y) * H, w = Math.abs(b.x - a.x) * W, h = Math.abs(b.y - a.y) * H; return { x: x0 + w / 2, y: y0 + h / 2, rx: Math.max(1, w / 2), ry: Math.max(1, h / 2) }; }
 function redesenhar() {
-  cx.clearRect(0, 0, cv.width, cv.height);
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
+  if (ZM && ZM.s > 1) { var zd = cv.width / (cv.offsetWidth || 1); cx.setTransform(ZM.s, 0, 0, ZM.s, ZM.tx * zd, ZM.ty * zd); }
   var todos = tracos.concat(atual ? [atual] : []), spots = todos.filter(function (t) { return t.tipo === 'spot' && t.pts.length > 1; });
   if (spots.length) { var W = cv.width, H = cv.height; cx.save(); cx.beginPath(); cx.rect(0, 0, W, H); spots.forEach(function (t) { var e = elipse(t, W, H); cx.moveTo(e.x + e.rx, e.y); cx.ellipse(e.x, e.y, e.rx, e.ry, 0, 0, Math.PI * 2); }); cx.fillStyle = 'rgba(0,0,0,0.55)'; cx.fill('evenodd'); cx.restore(); }
   todos.forEach(traco);
 }
 function limparTela() { tracos = []; atual = null; redesenhar(); desenharFerr(); }
-cv.addEventListener('pointerdown', function (e) { if (FER === 'cursor') return; cv.setPointerCapture(e.pointerId); atual = { tipo: FER, cor: COR, pts: [pt(e)], zoom: FER === 'lupa' ? ZOOM : undefined }; if (FER === 'lupa') garantirLupa(); });
-cv.addEventListener('pointermove', function (e) { if (!atual) return; if (atual.tipo === 'caneta') atual.pts.push(pt(e)); else atual.pts[1] = pt(e); redesenhar(); });
-cv.addEventListener('pointerup', function () { if (atual) { var eraLupa = atual.tipo === 'lupa'; tracos.push(atual); atual = null; redesenhar(); if (eraLupa) { garantirLupa(); desenharFerr(); } } });
-cv.addEventListener('wheel', function (e) { if (FER !== 'lupa') return; e.preventDefault(); e.stopPropagation(); mudarZoom(e.deltaY < 0 ? 0.5 : -0.5); }, { passive: false });
+cv.addEventListener('pointerdown', function (e) { if (FER === 'cursor') return; cv.setPointerCapture(e.pointerId);
+  if (FER === 'lupa') { if (ZM.s > 1.001) { ZM.pan = { x: e.clientX, y: e.clientY, tx: ZM.tx, ty: ZM.ty }; $('palco').classList.add('zpan'); return; } atual = { tipo: 'zarea', cor: COR, pts: [pt(e)] }; return; }
+  atual = { tipo: FER, cor: COR, pts: [pt(e)] }; });
+cv.addEventListener('pointermove', function (e) { if (ZM.pan) { ZM.tx = ZM.pan.tx + (e.clientX - ZM.pan.x); ZM.ty = ZM.pan.ty + (e.clientY - ZM.pan.y); zoomAplicar(false); return; } if (!atual) return; if (atual.tipo === 'caneta') atual.pts.push(pt(e)); else atual.pts[1] = pt(e); redesenhar(); });
+cv.addEventListener('pointerup', function () { if (ZM.pan) { ZM.pan = null; $('palco').classList.remove('zpan'); return; }
+  if (atual && atual.tipo === 'zarea') { var za = atual.pts[0], zb = atual.pts[atual.pts.length - 1] || za; atual = null; redesenhar(); zoomArea(Math.min(za.x, zb.x), Math.min(za.y, zb.y), Math.abs(zb.x - za.x), Math.abs(zb.y - za.y)); return; }
+  if (atual) { var eraLupa = atual.tipo === 'lupa'; tracos.push(atual); atual = null; redesenhar(); if (eraLupa) { garantirLupa(); desenharFerr(); } } });
+$('palco').addEventListener('wheel', function (e) { if (FER !== 'lupa' && ZM.s <= 1.001) return; if (e.target.closest('.fsl, .fsbar, .fstl, .ferr, .hud')) return; e.preventDefault(); e.stopPropagation(); zoomRoda(e); }, { passive: false });
+// ---------- zoom por área: o vídeo inteiro (e o desenho) aproxima no retângulo escolhido ----------
+var ZM = { s: 1, tx: 0, ty: 0, pan: null };
+function zoomAlvos() { return [$('vA'), $('vB')]; }
+function zoomAplicar(anim) {
+  var P = $('palco'), W = P.clientWidth, H = P.clientHeight;
+  ZM.s = Math.max(1, Math.min(8, ZM.s)); ZM.tx = Math.min(0, Math.max(W * (1 - ZM.s), ZM.tx)); ZM.ty = Math.min(0, Math.max(H * (1 - ZM.s), ZM.ty));
+  if (ZM.s <= 1.001) { ZM.s = 1; ZM.tx = 0; ZM.ty = 0; }
+  ZM.vs = ZM.ls || 1; ZM.vtx = ZM.ltx || 0; ZM.vty = ZM.lty || 0; ZM.ls = ZM.s; ZM.ltx = ZM.tx; ZM.lty = ZM.ty;
+  zoomAlvos().forEach(function (el) { el.style.transformOrigin = '0 0'; el.style.transition = anim ? 'transform .45s cubic-bezier(.2,.7,.2,1)' : 'none'; el.style.transform = ZM.s === 1 ? '' : 'translate(' + ZM.tx + 'px,' + ZM.ty + 'px) scale(' + ZM.s + ')'; });
+  var u = $('zoomUi'); u.hidden = ZM.s === 1; $('zoomVal').textContent = String(Math.round(ZM.s * 10) / 10).replace('.', ',') + '×';
+  P.classList.toggle('zoomado', ZM.s > 1);
+  if (anim) zoomAnimarDesenho(); else redesenhar();
+}
+function zoomAnimarDesenho() { // o desenho acompanha a transição do vídeo
+  var de = { s: ZM.vs || 1, tx: ZM.vtx || 0, ty: ZM.vty || 0 }, para = { s: ZM.s, tx: ZM.tx, ty: ZM.ty }, t0 = performance.now();
+  (function passo(agora) { var k = Math.min(1, (agora - t0) / 450), e = 1 - Math.pow(1 - k, 3), sv = ZM.s, tv = ZM.tx, uv = ZM.ty;
+    ZM.s = de.s + (para.s - de.s) * e; ZM.tx = de.tx + (para.tx - de.tx) * e; ZM.ty = de.ty + (para.ty - de.ty) * e; redesenhar(); ZM.s = sv; ZM.tx = tv; ZM.ty = uv;
+    if (k < 1) requestAnimationFrame(passo); else redesenhar(); })(t0);
+}
+function zoomArea(x, y, w, h) { // x, y, w, h normalizados (0–1) na tela atual
+  var P = $('palco'), W = P.clientWidth, H = P.clientHeight;
+  // converte do que está na tela para o vídeo sem zoom
+  var r = cv.getBoundingClientRect(), pr = P.getBoundingClientRect(), bx = (r.left - pr.left) + x * r.width, by = (r.top - pr.top) + y * r.height, bw = w * r.width, bh = h * r.height;
+  var ux = (bx - ZM.tx) / ZM.s, uy = (by - ZM.ty) / ZM.s, uw = bw / ZM.s, uh = bh / ZM.s, cxu, cyu, ns;
+  if (uw < W * 0.03 && uh < H * 0.03) { cxu = ux; cyu = uy; ns = ZM.s * 2; } // um clique: aproxima 2× no ponto
+  else { cxu = ux + uw / 2; cyu = uy + uh / 2; ns = Math.min(W / uw, H / uh); }
+  ZM.s = Math.max(1.2, Math.min(8, ns)); ZM.tx = W / 2 - cxu * ZM.s; ZM.ty = H / 2 - cyu * ZM.s; zoomAplicar(true);
+}
+function zoomRoda(e) {
+  var P = $('palco'), pr = P.getBoundingClientRect(), mx = e.clientX - pr.left, my = e.clientY - pr.top, ux = (mx - ZM.tx) / ZM.s, uy = (my - ZM.ty) / ZM.s;
+  ZM.s = Math.max(1, Math.min(8, ZM.s * Math.exp(-e.deltaY * 0.0022))); ZM.tx = mx - ux * ZM.s; ZM.ty = my - uy * ZM.s; zoomAplicar(false);
+}
+function zoomSair() { if (ZM.s === 1) return; ZM.s = 1; ZM.tx = 0; ZM.ty = 0; ZM.pan = null; zoomAplicar(true); }
+$('zoomSai').onclick = function (e) { e.stopPropagation(); zoomSair(); };
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ZM.s > 1 && !(e.target.matches && e.target.matches('input, textarea'))) { e.stopImmediatePropagation(); zoomSair(); } }, true);
 window.addEventListener('resize', ajustarTela); document.addEventListener('fullscreenchange', function () { setTimeout(ajustarTela, 60); });
 
 // ---------- linha do tempo da linha inteira (tela cheia, com cortes por vídeo) ----------

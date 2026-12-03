@@ -267,6 +267,50 @@
     (B.clipes ? B.clipes() : Promise.resolve([])).then(function (l) { todos = (l || []).filter(function (c) { return c.vimeo_id; }); desenhar(); setTimeout(function () { busca.focus(); }, 50); })
       .catch(function () { info.textContent = 'Não foi possível carregar os clipes da Biblioteca.'; });
   };
+  // Aluno: salvar os vídeos de apoio da aula numa playlist da Biblioteca (nova ou existente)
+  H.salvarVideosPlaylist = function (ids, nomeSug) {
+    if (!B.user) { location.href = '/hub?volta=' + encodeURIComponent(location.pathname + location.search); return; }
+    var fundo = document.createElement('div');
+    fundo.setAttribute('role', 'dialog'); fundo.setAttribute('aria-modal', 'true'); fundo.setAttribute('aria-label', 'Salvar vídeos numa playlist');
+    fundo.style.cssText = 'position:fixed;inset:0;background:rgba(17,17,17,0.7);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px';
+    fundo.style.fontFamily = getComputedStyle(document.querySelector('main h1, main, h1') || document.body).fontFamily;
+    var bt = 'font:inherit;font-size:14px;font-weight:700;border-radius:8px;padding:9px 14px;cursor:pointer;white-space:nowrap;';
+    fundo.innerHTML = '<div style="background:#FFFFFF;border-radius:16px;width:min(560px,100%);max-height:88vh;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:16px">' +
+      '<div style="display:flex;align-items:center;gap:12px"><strong style="font-size:19px;flex:1">Salvar os ' + ids.length + ' vídeos numa playlist</strong><button type="button" data-fim aria-label="Fechar" style="' + bt + 'background:none;border:0;font-size:20px;padding:4px 8px">✕</button></div>' +
+      '<p style="margin:0;font-size:14px;color:#555555;line-height:1.5">A playlist fica na sua Biblioteca EOJ (Minha área), para assistir, baixar ou compartilhar quando quiser.</p>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;background:#F1F6FB;border-radius:12px;padding:14px"><strong style="font-size:15px">Criar nova playlist</strong>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><input data-nome maxlength="80" value="' + esc(nomeSug || 'Vídeos da aula') + '" aria-label="Nome da nova playlist" style="flex:1 1 220px;min-width:0;font:inherit;font-size:15px;padding:9px 11px;border:1.5px solid #CCCCCC;border-radius:8px">' +
+      '<button type="button" data-criar style="' + bt + 'background:#111111;color:#FFFFFF;border:0">Criar e salvar</button></div></div>' +
+      '<div style="display:flex;flex-direction:column;gap:8px"><strong style="font-size:15px">Ou adicionar a uma playlist que você já tem</strong><div data-lista style="display:flex;flex-direction:column;gap:6px"><span style="font-size:14px;color:#555555">Carregando suas playlists…</span></div></div>' +
+      '<p data-msg role="status" style="margin:0;font-size:14px;font-weight:600"></p></div>';
+    document.body.appendChild(fundo);
+    var lista = fundo.querySelector('[data-lista]'), msg = fundo.querySelector('[data-msg]'), ocupado = false;
+    function fechar() { fundo.remove(); document.removeEventListener('keydown', tecla); }
+    function tecla(e) { if (e.key === 'Escape') fechar(); }
+    document.addEventListener('keydown', tecla);
+    function salvarEm(pl, nomePl) {
+      ocupado = true; msg.style.color = '#555555'; msg.textContent = 'Salvando…'; var i = 0;
+      function prox() { if (i >= ids.length) return Promise.resolve(); var id = ids[i++]; return B.adicionar(pl, id).then(prox); }
+      return prox().then(function () {
+        ocupado = false; msg.style.color = '#1E6B34';
+        msg.innerHTML = '✓ ' + ids.length + ' vídeos salvos em “' + esc(nomePl) + '”. <a href="/biblioteca/minha-area#playlists" target="_blank" rel="noopener" style="color:#1F3B57">Abrir minhas playlists ↗</a>';
+        H.ev && H.ev('hub_videos_playlist', { n: ids.length });
+      }).catch(function (e) { ocupado = false; msg.style.color = '#B3261E'; msg.textContent = 'Não deu certo: ' + ((e && e.message) || e); });
+    }
+    fundo.addEventListener('click', function (e) {
+      if (e.target === fundo || e.target.closest('[data-fim]')) return fechar();
+      if (ocupado) return;
+      if (e.target.closest('[data-criar]')) { var nome = fundo.querySelector('[data-nome]').value.trim() || 'Vídeos da aula';
+        ocupado = true; B.novaPlaylist(nome).then(function (pl) { ocupado = false; return salvarEm(pl.id, nome); }).catch(function (er) { ocupado = false; msg.style.color = '#B3261E'; msg.textContent = 'Não deu certo: ' + ((er && er.message) || er); }); return; }
+      var b = e.target.closest('[data-pl]'); if (b) salvarEm(+b.getAttribute('data-pl'), b.getAttribute('data-nome'));
+    });
+    B.playlists().then(function (pls) {
+      lista.innerHTML = pls.length ? pls.map(function (p) { var n = (p.playlist_clipes || []).length, ja = ids.filter(function (id) { return (p.playlist_clipes || []).some(function (x) { return x.clipe === id; }); }).length;
+        return '<div style="display:flex;align-items:center;gap:10px;border:1px solid #E2E2E2;border-radius:10px;padding:10px 12px"><span style="flex:1;min-width:0"><span style="display:block;font-size:15px;font-weight:600">' + esc(p.nome) + '</span><span style="font-size:12px;color:#555555">' + n + (n === 1 ? ' clipe' : ' clipes') + (ja ? ' · ' + ja + ' destes já estão nela' : '') + '</span></span>' +
+          '<button type="button" data-pl="' + p.id + '" data-nome="' + esc(p.nome) + '" style="' + bt + 'background:#A1C4E6;color:#111111;border:0">Adicionar</button></div>'; }).join('')
+        : '<span style="font-size:14px;color:#555555">Você ainda não tem playlists na Biblioteca.</span>';
+    }).catch(function () { lista.innerHTML = '<span style="font-size:14px;color:#B3261E">Não foi possível carregar suas playlists.</span>'; });
+  };
   H.materiais = function (aula) { return sb.from('materiais').select('*').eq('aula_id', aula).order('ordem').order('id').then(ok); };
   H.abrirMaterial = function (m) {
     H.ev('hub_material', { aula_id: m.aula_id, tipo: m.tipo });

@@ -327,6 +327,7 @@
   B.publicarClipes = function (ids) { return sb.from('clipes').update({ publicado: true }).in('id', ids).then(ok); };
   B.clubesAdmin = function () { return sb.from('clubes').select('id, nome').order('nome').then(ok); };
   B.inserirVarios = function (lista) { return sb.from('clipes').insert(lista).select('id').then(ok); };
+  B.marcarNaoDuplicados = function (ids) { return sb.from('clipes').update({ dup_ok: true }).in('id', ids).then(ok); };
   B.excluirDuplicado = function (apagar, manter) { return sb.rpc('excluir_clipe_duplicado', { apagar: apagar, manter: manter }).then(ok); };
   B.excluirClipe = function (id) { return sb.from('clipes').delete().eq('id', id).then(ok); };
 

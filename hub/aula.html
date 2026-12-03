@@ -150,7 +150,7 @@ class Component extends DCLogic {
     var self = this, id = this.id;
     return Promise.all([EOJH.materiais(id), EOJH.comentarios(id), EOJH.anotacoes(id), EOJH.minhaNota(id), EOJH.media(id), EOJH.marcadores(id).catch(function () { return []; }), EOJH.estaSalva(id).catch(function () { return false; }), EOJH.clipesAula(id).catch(function () { return []; })]).then(function (r) {
       self.setState({ mats: r[0], coms: r[1], notas: r[2], nota: r[3], med: r[4], marcs: r[5], salva: r[6], vids: r[7] });
-      var semThumb = (r[7] || []).filter(function (c) { return !c.thumb && c.vimeo_id; });
+      var semThumb = (r[7] || []).filter(function (c) { return (!c.thumb || /\/video\/default-/.test(c.thumb)) && c.vimeo_id; });
       if (semThumb.length && EOJB.oembed) Promise.all(semThumb.map(function (c) { return EOJB.oembed(c.vimeo_id, c.vimeo_hash).then(function (o) { c.thumb = o.thumbnail_url || ''; }).catch(function () {}); })).then(function () { self.setState({ vids: (self.state.vids || []).slice() }); });
     }).catch(function () {});
   }
